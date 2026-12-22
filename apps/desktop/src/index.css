@@ -8,6 +8,7 @@
   --text-primary: #1f2937;
   --text-secondary: #6b7280;
   --border-subtle: #e5e7eb;
+  --ease-out-smooth: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 body {
@@ -16,6 +17,207 @@ body {
   color: var(--text-primary);
   font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   -webkit-font-smoothing: antialiased;
+}
+
+.btn-tactile {
+  transition:
+    transform 120ms var(--ease-out-smooth), background-color 140ms ease,
+    border-color 140ms ease, color 140ms ease, opacity 140ms ease;
+}
+
+.btn-tactile:active:not(:disabled) {
+  transform: scale(0.98);
+}
+
+@keyframes brick-drop {
+  0% {
+    opacity: 0;
+    transform: translateY(-18px) scale(0.92);
+  }
+  72% {
+    opacity: 1;
+    transform: translateY(1.5px) scale(1.01);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes roof-drop {
+  0% {
+    opacity: 0;
+    transform: translateY(-22px) scale(0.96);
+  }
+  75% {
+    opacity: 1;
+    transform: translateY(1px) scale(1.01);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes particle-burst {
+  0% {
+    opacity: 0;
+    transform: translate(0, 0) scale(0.4);
+  }
+  20% {
+    opacity: 0.9;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(var(--dx, 0px), var(--dy, -16px)) scale(0.15);
+  }
+}
+
+@keyframes wordmark-slide {
+  0% {
+    opacity: 0;
+    transform: translateX(-10px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes splash-fade-out {
+  0% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.015);
+  }
+}
+
+@keyframes pop-in {
+  0% {
+    opacity: 0;
+    transform: scale(0.97) translateY(4px);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+@keyframes toast-in {
+  0% {
+    opacity: 0;
+    transform: translateY(10px) scale(0.98);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes toast-progress {
+  from {
+    transform: scaleX(1);
+  }
+  to {
+    transform: scaleX(0);
+  }
+}
+
+@keyframes row-flash {
+  0% {
+    background-color: #fee2e2;
+  }
+  100% {
+    background-color: transparent;
+  }
+}
+
+@keyframes field-shake {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  25% {
+    transform: translateX(-3px);
+  }
+  75% {
+    transform: translateX(3px);
+  }
+}
+
+@keyframes balance-pulse {
+  0% {
+    transform: scale(1);
+    opacity: 0.72;
+  }
+  45% {
+    transform: scale(1.03);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+
+.anim-brick-1 {
+  animation: brick-drop 340ms var(--ease-out-smooth) 0ms both;
+}
+
+.anim-brick-2 {
+  animation: brick-drop 340ms var(--ease-out-smooth) 90ms both;
+}
+
+.anim-brick-3 {
+  animation: brick-drop 340ms var(--ease-out-smooth) 180ms both;
+}
+
+.anim-roof {
+  animation: roof-drop 360ms var(--ease-out-smooth) 270ms both;
+}
+
+.anim-wordmark {
+  animation: wordmark-slide 340ms var(--ease-out-smooth) 340ms both;
+}
+
+.anim-splash-exit {
+  animation: splash-fade-out 240ms var(--ease-out-smooth) forwards;
+}
+
+.anim-particle {
+  animation: particle-burst 560ms var(--ease-out-smooth) var(--delay, 220ms) both;
+}
+
+.anim-pop-in {
+  animation: pop-in 160ms var(--ease-out-smooth) both;
+}
+
+.anim-toast-in {
+  animation: toast-in 180ms var(--ease-out-smooth) both;
+}
+
+.anim-toast-progress {
+  transform-origin: left;
+  animation: toast-progress var(--toast-duration, 3800ms) linear forwards;
+}
+
+.anim-toast-paused {
+  animation-play-state: paused;
+}
+
+.anim-row-flash {
+  animation: row-flash 1200ms var(--ease-out-smooth) both;
+}
+
+.anim-field-shake {
+  animation: field-shake 220ms ease-in-out;
+}
+
+.anim-balance-pulse {
+  animation: balance-pulse 320ms var(--ease-out-smooth);
 }
 
 @media (prefers-reduced-motion: reduce) {
