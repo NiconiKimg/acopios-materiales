@@ -171,12 +171,7 @@ export function App() {
             {section === "movimientos" && <MovimientosView />}
             {section === "entregas" && <EntregasView />}
             {section === "productos" && <ProductosView />}
-            {section === "configuracion" && (
-              <ConfiguracionView
-                serverStatus={serverStatus}
-                onReplaySplash={() => setShowSplash(true)}
-              />
-            )}
+            {section === "configuracion" && <ConfiguracionView serverStatus={serverStatus} />}
           </main>
         </div>
 

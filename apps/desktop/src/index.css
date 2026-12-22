@@ -32,11 +32,14 @@ body {
 @keyframes brick-drop {
   0% {
     opacity: 0;
-    transform: translateY(-18px) scale(0.92);
+    transform: translateY(-44px) scale(0.96);
   }
-  72% {
+  20% {
     opacity: 1;
-    transform: translateY(1.5px) scale(1.01);
+  }
+  78% {
+    opacity: 1;
+    transform: translateY(0.8px) scale(1.005);
   }
   100% {
     opacity: 1;
@@ -47,11 +50,14 @@ body {
 @keyframes roof-drop {
   0% {
     opacity: 0;
-    transform: translateY(-22px) scale(0.96);
+    transform: translateY(-54px) scale(0.97);
   }
-  75% {
+  22% {
     opacity: 1;
-    transform: translateY(1px) scale(1.01);
+  }
+  80% {
+    opacity: 1;
+    transform: translateY(0.8px) scale(1.004);
   }
   100% {
     opacity: 1;
@@ -59,24 +65,10 @@ body {
   }
 }
 
-@keyframes particle-burst {
-  0% {
-    opacity: 0;
-    transform: translate(0, 0) scale(0.4);
-  }
-  20% {
-    opacity: 0.9;
-  }
-  100% {
-    opacity: 0;
-    transform: translate(var(--dx, 0px), var(--dy, -16px)) scale(0.15);
-  }
-}
-
 @keyframes wordmark-slide {
   0% {
     opacity: 0;
-    transform: translateX(-10px);
+    transform: translateX(-8px);
   }
   100% {
     opacity: 1;
@@ -91,7 +83,7 @@ body {
   }
   100% {
     opacity: 0;
-    transform: scale(1.015);
+    transform: scale(1.01);
   }
 }
 
@@ -164,31 +156,27 @@ body {
 }
 
 .anim-brick-1 {
-  animation: brick-drop 340ms var(--ease-out-smooth) 0ms both;
+  animation: brick-drop 520ms var(--ease-out-smooth) 60ms both;
 }
 
 .anim-brick-2 {
-  animation: brick-drop 340ms var(--ease-out-smooth) 90ms both;
+  animation: brick-drop 520ms var(--ease-out-smooth) 240ms both;
 }
 
 .anim-brick-3 {
-  animation: brick-drop 340ms var(--ease-out-smooth) 180ms both;
+  animation: brick-drop 520ms var(--ease-out-smooth) 420ms both;
 }
 
 .anim-roof {
-  animation: roof-drop 360ms var(--ease-out-smooth) 270ms both;
+  animation: roof-drop 580ms var(--ease-out-smooth) 620ms both;
 }
 
 .anim-wordmark {
-  animation: wordmark-slide 340ms var(--ease-out-smooth) 340ms both;
+  animation: wordmark-slide 500ms var(--ease-out-smooth) 820ms both;
 }
 
 .anim-splash-exit {
-  animation: splash-fade-out 240ms var(--ease-out-smooth) forwards;
-}
-
-.anim-particle {
-  animation: particle-burst 560ms var(--ease-out-smooth) var(--delay, 220ms) both;
+  animation: splash-fade-out 320ms var(--ease-out-smooth) forwards;
 }
 
 .anim-pop-in {

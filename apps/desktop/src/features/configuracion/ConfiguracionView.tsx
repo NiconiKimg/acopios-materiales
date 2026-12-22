@@ -5,10 +5,9 @@ import { getMostrarAnimacionInicio, setMostrarAnimacionInicio } from "../../lib/
 
 interface ConfiguracionViewProps {
   serverStatus: ServerStatus | null;
-  onReplaySplash: () => void;
 }
 
-export function ConfiguracionView({ serverStatus, onReplaySplash }: ConfiguracionViewProps) {
+export function ConfiguracionView({ serverStatus }: ConfiguracionViewProps) {
   const { notify } = useToast();
   const [animacionInicio, setAnimacionInicio] = useState<boolean>(() =>
     getMostrarAnimacionInicio(),
@@ -54,14 +53,6 @@ export function ConfiguracionView({ serverStatus, onReplaySplash }: Configuracio
               className="h-4 w-4 accent-[#c5171a]"
             />
           </div>
-
-          <button
-            type="button"
-            onClick={onReplaySplash}
-            className="btn-tactile mt-4 rounded-md border border-[#e5e7eb] px-3.5 py-1.5 text-xs font-medium text-[#1f2937] hover:bg-[#f9fafb]"
-          >
-            Probar animación de inicio
-          </button>
         </section>
 
         <section className="py-5">
