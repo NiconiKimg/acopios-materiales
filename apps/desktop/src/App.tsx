@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import logoRojo from "./assets/logo-rojo.svg";
 import { ClientesView } from "./features/clientes/ClientesView";
+import { ProductosView } from "./features/productos/ProductosView";
 import {
   CLIENT_VERSION,
   DEFAULT_SERVER_URL,
@@ -112,6 +113,8 @@ export function App() {
       <main className="min-w-0 flex-1 overflow-hidden">
         {section === "clientes" ? (
           <ClientesView />
+        ) : section === "productos" ? (
+          <ProductosView />
         ) : (
           <div className="flex h-full items-center justify-center bg-white px-8 text-center">
             <p className="text-sm text-[#6b7280]">

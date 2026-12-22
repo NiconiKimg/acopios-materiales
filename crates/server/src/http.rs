@@ -1,4 +1,4 @@
-use axum::extract::State;
+use axum::extract::{DefaultBodyLimit, State};
 use axum::http::StatusCode;
 use axum::routing::{get, post, put};
 use axum::{Json, Router};
@@ -10,7 +10,10 @@ use tower_http::trace::TraceLayer;
 use crate::clientes;
 use crate::db::current_schema_version;
 use crate::obras;
+use crate::productos;
 use crate::{APP_VERSION, MIN_CLIENT_VERSION, SCHEMA_VERSION};
+
+const MAX_EXCEL_BYTES: usize = 15 * 1024 * 1024;
 
 #[derive(Clone)]
 pub struct AppState {
@@ -38,6 +41,13 @@ pub struct ServerStatus {
 }
 
 pub fn build_router(state: AppState) -> Router {
+    let import_preview = Router::new()
+        .route(
+            "/productos/importar/preview",
+            post(productos::previsualizar_importacion_excel),
+        )
+        .layer(DefaultBodyLimit::max(MAX_EXCEL_BYTES));
+
     Router::new()
         .route("/health", get(health_handler))
         .route("/version", get(version_handler))
@@ -59,6 +69,24 @@ pub fn build_router(state: AppState) -> Router {
             get(obras::listar_obras_de_cliente).post(obras::crear_obra),
         )
         .route("/obras/{id}", put(obras::actualizar_obra))
+        .route(
+            "/productos",
+            get(productos::listar_productos).post(productos::crear_producto),
+        )
+        .route("/productos/categorias", get(productos::listar_categorias))
+        .route(
+            "/productos/{id}",
+            get(productos::obtener_producto).put(productos::actualizar_producto),
+        )
+        .route(
+            "/productos/{id}/historial",
+            get(productos::obtener_historial_precios),
+        )
+        .route(
+            "/productos/importar/confirmar",
+            post(productos::confirmar_importacion_excel),
+        )
+        .merge(import_preview)
         .layer(TraceLayer::new_for_http())
         .layer(CorsLayer::permissive())
         .with_state(state)

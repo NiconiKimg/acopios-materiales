@@ -9,7 +9,6 @@ export interface ClienteResumen {
   apellido: string | null;
   dni_cuit: string;
   telefono: string;
-  apodo: string | null;
   observaciones: string | null;
   activo: boolean;
   cantidad_obras: number;
@@ -51,7 +50,6 @@ export interface ClientePayload {
   es_persona_juridica: boolean;
   dni_cuit: string;
   telefono: string;
-  apodo: string | null;
   observaciones: string | null;
 }
 
@@ -92,7 +90,6 @@ export function parseClienteResumen(value: unknown): ClienteResumen | null {
     apellido,
     dni_cuit,
     telefono,
-    apodo,
     observaciones,
     activo,
     cantidad_obras,
@@ -106,7 +103,6 @@ export function parseClienteResumen(value: unknown): ClienteResumen | null {
     !isNullableString(apellido) ||
     !isString(dni_cuit) ||
     !isString(telefono) ||
-    !isNullableString(apodo) ||
     !isNullableString(observaciones) ||
     typeof activo !== "boolean" ||
     !isFiniteNumber(cantidad_obras) ||
@@ -122,7 +118,6 @@ export function parseClienteResumen(value: unknown): ClienteResumen | null {
     apellido,
     dni_cuit,
     telefono,
-    apodo,
     observaciones,
     activo,
     cantidad_obras,

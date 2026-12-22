@@ -174,7 +174,7 @@ Catálogo de reglas de negocio (`RN-XXX`). Las 24 reglas de negocio (`RN-001` a 
 ### RN-018 - Datos obligatorios de clientes, obras, pagos y retiradores
 
 - **Descripción:**
-  - **Cliente:** son obligatorios Nombre / Razón social, DNI o CUIT (único) y Teléfono; Apellido es obligatorio solo para persona física (puede quedar vacío en persona jurídica con Razón social + CUIT); observaciones y apodo son opcionales.
+  - **Cliente:** son obligatorios Nombre / Razón social, DNI o CUIT (único) y Teléfono; Apellido es obligatorio solo para persona física (puede quedar vacío en persona jurídica con Razón social + CUIT); observaciones son opcionales.
   - **Obra:** son obligatorios Nombre de la obra y Dirección de la obra; observaciones son opcionales.
   - **Pago / Aporte:** se registran monto, fecha, medio de pago (`efectivo`, `transferencia`, `cheque`, `tarjeta`), número de recibo o referencia y observación opcional.
   - **Retirador en entrega:** se ingresan manualmente nombre y DNI de quien retira en cada entrega.

@@ -65,6 +65,6 @@ datos_cliente(e) = nombre + (apellido) + (dni) + (telefono) + (observaciones)
 
 **Aclaraciones:**
 
-- Según [RN-012](../../01-business/business-rules.md#rn-012---unicidad-de-dni-o-cuit-del-cliente) y [RN-018](../../01-business/business-rules.md#rn-018---datos-obligatorios-de-clientes-obras-pagos-y-retiradores), son obligatorios Nombre / Razón social, DNI o CUIT (único) y Teléfono; **Apellido** es obligatorio para persona física y **puede quedar vacío** en persona jurídica (Razón social + CUIT); apodo y observaciones son opcionales.
+- Según [RN-012](../../01-business/business-rules.md#rn-012---unicidad-de-dni-o-cuit-del-cliente) y [RN-018](../../01-business/business-rules.md#rn-018---datos-obligatorios-de-clientes-obras-pagos-y-retiradores), son obligatorios Nombre / Razón social, DNI o CUIT (único) y Teléfono; **Apellido** es obligatorio para persona física y **puede quedar vacío** en persona jurídica (Razón social + CUIT); observaciones son opcionales.
 
 **Referencias:** `RN-012`, `RN-018`, `DEC-012`.

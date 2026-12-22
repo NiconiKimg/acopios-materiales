@@ -50,7 +50,7 @@ Este catálogo es un **documento vivo** que crecerá incrementalmente durante el
 
 | ID | Título / Escenario | Tipo | Qué verifica |
 | :--- | :--- | :--- | :--- |
-| `TC-001` | Alta de cliente y unicidad de DNI/CUIT | Integración | Exige Nombre/Razón social, DNI/CUIT y Teléfono (Apellido obligatorio en persona física y opcional/vacío en Razón social + CUIT); guarda Apodo opcional; rechaza DNI/CUIT duplicado. |
+| `TC-001` | Alta de cliente y unicidad de DNI/CUIT | Integración | Exige Nombre/Razón social, DNI/CUIT y Teléfono (Apellido obligatorio en persona física y opcional/vacío en Razón social + CUIT); rechaza DNI/CUIT duplicado. |
 | `TC-002` | Baja física vs. baja lógica y reactivación de cliente | Integración | Elimina físicamente si no tiene obras/movimientos; aplica baja lógica si tiene historial y permite reactivar. |
 | `TC-003` | Múltiples obras con dirección obligatoria por cliente | Integración | Permite varias obras bajo un mismo cliente exigiendo nombre y dirección. |
 | `TC-004` | Acopio mixto con precio congelado e inmutabilidad histórica | Unitaria + Integración | Congela `s/IVA` y `c/IVA` aplicados; cambiar luego el precio del catálogo no altera acopios previos. |

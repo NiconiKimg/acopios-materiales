@@ -44,7 +44,7 @@ classDiagram
 
 | Entidad | Responsabilidad conceptual | Atributos clave |
 | :--- | :--- | :--- |
-| **`Cliente`** | Titular comercial que opera con el corralón y puede tener múltiples obras. | `id`, `nombre_razon_social`, `apellido` (opcional en persona jurídica), `dni_cuit` (único), `telefono`, `apodo` (opcional), `observaciones` (opcional), `estado` (`ACTIVO` / `INACTIVO`) |
+| **`Cliente`** | Titular comercial que opera con el corralón y puede tener múltiples obras. | `id`, `nombre_razon_social`, `apellido` (opcional en persona jurídica), `dni_cuit` (único), `telefono`, `observaciones` (opcional), `estado` (`ACTIVO` / `INACTIVO`) |
 | **`Obra`** | Proyecto o dirección de construcción perteneciente a un cliente; unidad contable independiente para saldos y movimientos. | `id`, `cliente`, `nombre`, `direccion`, `observaciones` (opcional), `estado` (`ACTIVA` / `FINALIZADA` / `INACTIVA`) |
 | **`Producto`** | Artículo o concepto del catálogo (materiales, servicios o ítems comodín `\$0,01`). | `id` (autoincremental), `codigo` (texto normalizado), `descripcion` (incluye unidad/presentación), `categoria` (opcional), `precio_actual` (`PrecioDobleIva`), `activo` |
 | **`HistorialPrecio`** | Registro cronológico de cada cambio de precio de catálogo de un producto. | `id`, `producto`, `precio` (`PrecioDobleIva`), `fecha_vigencia`, `origen` (`ALTA` / `EDICION` / `IMPORTACION` / `ACOPIO`) |

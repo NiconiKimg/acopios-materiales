@@ -42,17 +42,17 @@ Especificación de requerimientos funcionales de **Pedemonte Materiales**, redac
 ## Detalle de requerimientos funcionales
 
 ### RF-001 - Registrar clientes con datos obligatorios y documento único
-- **Descripción:** Permitir el alta de clientes exigiendo Nombre / Razón social, DNI o CUIT único y Teléfono; Apellido obligatorio en persona física y opcional/vacío en persona jurídica (Razón social + CUIT); Apodo y Observaciones opcionales.
+- **Descripción:** Permitir el alta de clientes exigiendo Nombre / Razón social, DNI o CUIT único y Teléfono; Apellido obligatorio en persona física y opcional/vacío en persona jurídica (Razón social + CUIT); Observaciones opcionales.
 - **Justificación:** Identificar de forma inequívoca a los titulares de obras y operaciones.
 - **Prioridad:** Alta | **Estado:** `CLOSED`
 - **Reglas / CUU:** `RN-012`, `RN-018` | `CUU-001`
 - **Criterios de aceptación:**
   - Impide guardar si falta cualquiera de los campos obligatorios.
   - Rechaza un DNI o CUIT ya registrado e informa el conflicto con mensaje claro.
-  - Guarda apodo y observaciones cuando se completan.
+  - Guarda observaciones cuando se completan.
 
 ### RF-002 - Consultar clientes mediante búsqueda filtrada
-- **Descripción:** Permitir buscar y listar clientes activos (y opcionalmente inactivos para reactivación) por nombre, apellido, apodo o DNI/CUIT con paginación en base de datos.
+- **Descripción:** Permitir buscar y listar clientes activos (y opcionalmente inactivos para reactivación) por nombre, apellido o DNI/CUIT con paginación en base de datos.
 - **Justificación:** Agilizar el acceso a fichas de clientes en mostrador.
 - **Prioridad:** Alta | **Estado:** `CLOSED`
 - **Reglas / CUU:** `RN-011` | `CUU-003`
@@ -61,7 +61,7 @@ Especificación de requerimientos funcionales de **Pedemonte Materiales**, redac
   - Permite alternar visualización de clientes inactivos.
 
 ### RF-003 - Actualizar datos de clientes existentes
-- **Descripción:** Permitir editar datos de contacto, identificación, apodo y observaciones de un cliente manteniendo la unicidad del DNI/CUIT.
+- **Descripción:** Permitir editar datos de contacto, identificación y observaciones de un cliente manteniendo la unicidad del DNI/CUIT.
 - **Justificación:** Mantener actualizada la información de contacto y facturación interna.
 - **Prioridad:** Alta | **Estado:** `CLOSED`
 - **Reglas / CUU:** `RN-012`, `RN-018` | `CUU-002`

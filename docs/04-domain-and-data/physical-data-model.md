@@ -42,7 +42,6 @@ CREATE TABLE clientes (
     apellido            TEXT,
     dni_cuit            TEXT    NOT NULL UNIQUE,
     telefono            TEXT    NOT NULL,
-    apodo               TEXT,
     observaciones       TEXT,
     activo              INTEGER NOT NULL DEFAULT 1 CHECK (activo IN (0, 1)),
     creado_en           TEXT    NOT NULL,

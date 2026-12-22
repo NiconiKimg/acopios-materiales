@@ -27,7 +27,6 @@ pub struct ClienteResumen {
     pub apellido: Option<String>,
     pub dni_cuit: String,
     pub telefono: String,
-    pub apodo: Option<String>,
     pub observaciones: Option<String>,
     pub activo: bool,
     pub cantidad_obras: i64,
@@ -62,7 +61,6 @@ struct ClienteRow {
     apellido: Option<String>,
     dni_cuit: String,
     telefono: String,
-    apodo: Option<String>,
     observaciones: Option<String>,
     activo: i64,
     cantidad_obras: i64,
@@ -78,7 +76,6 @@ impl From<ClienteRow> for ClienteResumen {
             apellido: row.apellido,
             dni_cuit: row.dni_cuit,
             telefono: row.telefono,
-            apodo: row.apodo,
             observaciones: row.observaciones,
             activo: row.activo != 0,
             cantidad_obras: row.cantidad_obras,
@@ -112,7 +109,6 @@ pub async fn listar_clientes(
                ?2 IS NULL
                OR c.nombre_razon_social LIKE ?2
                OR COALESCE(c.apellido, '') LIKE ?2
-               OR COALESCE(c.apodo, '') LIKE ?2
                OR c.dni_cuit LIKE ?2
            )",
     )
@@ -128,7 +124,6 @@ pub async fn listar_clientes(
              c.apellido,
              c.dni_cuit,
              c.telefono,
-             c.apodo,
              c.observaciones,
              c.activo,
              (SELECT COUNT(*) FROM obras o WHERE o.cliente_id = c.id) AS cantidad_obras,
@@ -140,7 +135,6 @@ pub async fn listar_clientes(
                ?2 IS NULL
                OR c.nombre_razon_social LIKE ?2
                OR COALESCE(c.apellido, '') LIKE ?2
-               OR COALESCE(c.apodo, '') LIKE ?2
                OR c.dni_cuit LIKE ?2
            )
          ORDER BY c.activo DESC, COALESCE(c.apellido, c.nombre_razon_social) ASC, c.nombre_razon_social ASC
@@ -182,13 +176,12 @@ pub async fn crear_cliente(
              apellido,
              dni_cuit,
              telefono,
-             apodo,
              observaciones,
              activo,
              creado_en,
              actualizado_en
          ) VALUES (
-             ?1, ?2, ?3, ?4, ?5, ?6, 1,
+             ?1, ?2, ?3, ?4, ?5, 1,
              strftime('%Y-%m-%dT%H:%M:%SZ', 'now'),
              strftime('%Y-%m-%dT%H:%M:%SZ', 'now')
          )",
@@ -197,7 +190,6 @@ pub async fn crear_cliente(
     .bind(validado.apellido.as_deref())
     .bind(&validado.dni_cuit)
     .bind(&validado.telefono)
-    .bind(validado.apodo.as_deref())
     .bind(validado.observaciones.as_deref())
     .execute(state.pool())
     .await?;
@@ -219,16 +211,14 @@ pub async fn actualizar_cliente(
              apellido = ?2,
              dni_cuit = ?3,
              telefono = ?4,
-             apodo = ?5,
-             observaciones = ?6,
+             observaciones = ?5,
              actualizado_en = strftime('%Y-%m-%dT%H:%M:%SZ', 'now')
-         WHERE id = ?7",
+         WHERE id = ?6",
     )
     .bind(&validado.nombre_razon_social)
     .bind(validado.apellido.as_deref())
     .bind(&validado.dni_cuit)
     .bind(&validado.telefono)
-    .bind(validado.apodo.as_deref())
     .bind(validado.observaciones.as_deref())
     .bind(id)
     .execute(state.pool())
@@ -323,7 +313,6 @@ pub async fn buscar_cliente_por_id(pool: &SqlitePool, id: i64) -> Result<Cliente
              c.apellido,
              c.dni_cuit,
              c.telefono,
-             c.apodo,
              c.observaciones,
              c.activo,
              (SELECT COUNT(*) FROM obras o WHERE o.cliente_id = c.id) AS cantidad_obras,

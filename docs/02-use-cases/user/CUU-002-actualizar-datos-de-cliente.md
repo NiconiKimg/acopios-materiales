@@ -46,7 +46,7 @@
 
 **Estructura de datos:**
 ```text
-datos_cliente(e) = nombre_razon_social + (apellido) + dni_cuit + telefono + (apodo) + (observaciones)
+datos_cliente(e) = nombre_razon_social + (apellido) + dni_cuit + telefono + (observaciones)
 ```
 *(Apellido obligatorio para persona física; opcional/vacío en persona jurídica con Razón social + CUIT.)*
 

@@ -222,7 +222,7 @@ export function ClientesView() {
             <input
               type="search"
               aria-label="Buscar clientes"
-              placeholder="Buscar por nombre, apellido, apodo o DNI/CUIT"
+              placeholder="Buscar por nombre, apellido o DNI/CUIT"
               value={query}
               onChange={(e) => {
                 setQuery(e.target.value);
@@ -290,7 +290,7 @@ export function ClientesView() {
                         type="button"
                         onClick={() => setSelectedId(item.id)}
                         className={`flex w-full items-center justify-between gap-4 px-6 py-3 text-left transition-colors ${
-                          isSelected ? "bg-[#f9fafb]" : "hover:bg-[#f9fafb]"
+                          isSelected ? "bg-[#e5e7eb]" : "hover:bg-[#eceef1]"
                         } ${item.activo ? "" : "opacity-65"}`}
                       >
                         <div className="min-w-0">
@@ -371,9 +371,6 @@ export function ClientesView() {
                   <p className="mt-1 text-sm text-[#6b7280]">
                     DNI/CUIT: {detalle.cliente.dni_cuit} | Tel: {detalle.cliente.telefono}
                   </p>
-                  {detalle.cliente.apodo !== null && (
-                    <p className="text-xs text-[#6b7280]">Apodo: {detalle.cliente.apodo}</p>
-                  )}
                   {detalle.cliente.observaciones !== null && (
                     <p className="mt-1 text-xs text-[#6b7280]">{detalle.cliente.observaciones}</p>
                   )}
