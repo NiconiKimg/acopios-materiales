@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 96" role="img" aria-label="Pedemonte Materiales">
+  <title>Pedemonte Materiales</title>
+  <g fill="#c5171a">
+    <path d="M60 12L6 54h16l38-30 38 30h16L94 38.4V14H78v12L60 12z"/>
+    <rect x="40" y="42" width="40" height="20" rx="2"/>
+    <rect x="16" y="66" width="42" height="20" rx="2"/>
+    <rect x="62" y="66" width="42" height="20" rx="2"/>
+  </g>
+</svg>
