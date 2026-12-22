@@ -1,0 +1,730 @@
+import { useCallback, useEffect, useState } from "react";
+import { useContextMenu } from "../../components/ContextMenu";
+import { useToast } from "../../components/ToastProvider";
+import {
+  formatFechaCorta,
+  formatFechaHora,
+  formatMonedaArs,
+  formatQtyMilli,
+} from "../../lib/formatters";
+import {
+  type Acopio,
+  type EntidadOperacion,
+  type MovimientoResumen,
+  type Pago,
+  type RegistroCorreccion,
+  type ResumenObra,
+  listarCorrecciones,
+  obtenerResumenObra,
+} from "../../lib/operacionesApi";
+import { CorreccionModal, type ModoCorreccionModal } from "./CorreccionModal";
+import { RegistrarAcopioModal } from "./RegistrarAcopioModal";
+import { RegistrarEntregaModal } from "./RegistrarEntregaModal";
+import { RegistrarPagoModal } from "./RegistrarPagoModal";
+
+type ObraTab = "acopios" | "pagos" | "movimientos" | "trazabilidad";
+
+type ModalState =
+  | { kind: "none" }
+  | { kind: "nuevo-acopio" }
+  | { kind: "nuevo-pago" }
+  | { kind: "editar-pago"; pago: Pago }
+  | { kind: "nueva-entrega"; acopio?: Acopio }
+  | { kind: "correccion"; modo: ModoCorreccionModal };
+
+interface ObraDetalleViewProps {
+  obraId: number;
+  clienteNombre: string;
+  onBack: () => void;
+}
+
+const TABS: ReadonlyArray<{ id: ObraTab; label: string }> = [
+  { id: "acopios", label: "Acopios" },
+  { id: "pagos", label: "Pagos" },
+  { id: "movimientos", label: "Movimientos" },
+  { id: "trazabilidad", label: "Trazabilidad" },
+];
+
+function mapRefEntidad(mov: MovimientoResumen): EntidadOperacion | null {
+  if (mov.tipo === "AJUSTE") {
+    return "ajustes";
+  }
+  if (mov.ref_entidad === "pagos_aportes") {
+    return "pagos";
+  }
+  if (mov.ref_entidad === "acopios") {
+    return "acopios";
+  }
+  if (mov.ref_entidad === "entregas") {
+    return "entregas";
+  }
+  if (mov.ref_entidad === "entregas_directas") {
+    return "entregas_directas";
+  }
+  return null;
+}
+
+export function ObraDetalleView({ obraId, clienteNombre, onBack }: ObraDetalleViewProps) {
+  const { notify } = useToast();
+  const { openMenu } = useContextMenu();
+  const [resumen, setResumen] = useState<ResumenObra | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [tab, setTab] = useState<ObraTab>("acopios");
+  const [correcciones, setCorrecciones] = useState<RegistroCorreccion[]>([]);
+  const [modal, setModal] = useState<ModalState>({ kind: "none" });
+  const [balancePulseKey, setBalancePulseKey] = useState(0);
+  const [flashKey, setFlashKey] = useState<string | null>(null);
+
+  const cargarResumen = useCallback(
+    async (withPulse = false) => {
+      setLoading(true);
+      setError(null);
+      const res = await obtenerResumenObra(obraId);
+      setLoading(false);
+      if (!res.ok) {
+        setError(res.error);
+        return;
+      }
+      setResumen(res.data);
+      if (withPulse) {
+        setBalancePulseKey((k) => k + 1);
+      }
+    },
+    [obraId],
+  );
+
+  const cargarCorrecciones = useCallback(async () => {
+    const res = await listarCorrecciones({ page: 1, pageSize: 50 });
+    if (res.ok) {
+      setCorrecciones(res.data.items);
+    }
+  }, []);
+
+  useEffect(() => {
+    void cargarResumen(false);
+  }, [cargarResumen]);
+
+  useEffect(() => {
+    if (tab === "trazabilidad") {
+      void cargarCorrecciones();
+    }
+  }, [tab, cargarCorrecciones]);
+
+  function flashRow(key: string) {
+    setFlashKey(key);
+    window.setTimeout(() => {
+      setFlashKey((current) => (current === key ? null : current));
+    }, 1250);
+  }
+
+  function handleOperacionGuardada(mensaje: string, rowKey?: string) {
+    setModal({ kind: "none" });
+    notify(mensaje, "success");
+    if (rowKey !== undefined) {
+      flashRow(rowKey);
+    }
+    void cargarResumen(true);
+    if (tab === "trazabilidad") {
+      void cargarCorrecciones();
+    }
+  }
+
+  if (loading && resumen === null) {
+    return (
+      <div className="flex h-full flex-col bg-white p-6">
+        <div className="h-6 w-48 animate-pulse rounded bg-[#f3f4f6]" />
+        <div className="mt-4 h-16 w-full animate-pulse rounded bg-[#f3f4f6]" />
+        <div className="mt-6 h-48 w-full animate-pulse rounded bg-[#f3f4f6]" />
+      </div>
+    );
+  }
+
+  if (error !== null || resumen === null) {
+    return (
+      <div className="flex h-full flex-col items-start justify-center bg-white px-8">
+        <p className="text-sm text-[#dc2626]">{error ?? "No se pudo cargar la obra."}</p>
+        <div className="mt-4 flex gap-2">
+          <button
+            type="button"
+            onClick={onBack}
+            className="btn-tactile rounded-md border border-[#e5e7eb] px-3 py-1.5 text-sm text-[#1f2937]"
+          >
+            Volver
+          </button>
+          <button
+            type="button"
+            onClick={() => void cargarResumen(false)}
+            className="btn-tactile rounded-md bg-[#c5171a] px-3 py-1.5 text-sm text-white"
+          >
+            Reintentar
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  const acopiosVigentes = resumen.acopios.filter((a) => a.estado === "VIGENTE");
+  const saldoAcopiosNegativo = resumen.saldo_acopios_cts < 0;
+
+  return (
+    <div className="flex h-full flex-col bg-white">
+      <header className="border-b border-[#e5e7eb] px-6 py-4">
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div>
+            <button
+              type="button"
+              onClick={onBack}
+              className="mb-1 text-xs font-medium text-[#6b7280] hover:text-[#1f2937]"
+            >
+              Volver a {clienteNombre}
+            </button>
+            <h1 className="text-xl font-semibold text-[#1f2937]">{resumen.obra.nombre}</h1>
+            <p className="text-sm text-[#6b7280]">{resumen.obra.direccion}</p>
+          </div>
+
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              onClick={() => setModal({ kind: "nuevo-acopio" })}
+              className="btn-tactile rounded-md bg-[#c5171a] px-3.5 py-2 text-sm font-medium text-white hover:bg-[#a81215]"
+            >
+              Nuevo acopio
+            </button>
+            <button
+              type="button"
+              onClick={() => setModal({ kind: "nuevo-pago" })}
+              className="btn-tactile rounded-md border border-[#e5e7eb] bg-white px-3.5 py-2 text-sm font-medium text-[#1f2937] hover:bg-[#f9fafb]"
+            >
+              Registrar pago
+            </button>
+            <button
+              type="button"
+              onClick={() => setModal({ kind: "nueva-entrega" })}
+              className="btn-tactile rounded-md border border-[#e5e7eb] bg-white px-3.5 py-2 text-sm font-medium text-[#1f2937] hover:bg-[#f9fafb]"
+            >
+              Registrar entrega
+            </button>
+            <button
+              type="button"
+              onClick={() => setModal({ kind: "correccion", modo: { kind: "ajuste", obraId } })}
+              className="btn-tactile rounded-md border border-[#e5e7eb] bg-white px-3.5 py-2 text-sm font-medium text-[#6b7280] hover:bg-[#f9fafb] hover:text-[#1f2937]"
+            >
+              Ajuste manual
+            </button>
+          </div>
+        </div>
+
+        <div
+          key={balancePulseKey}
+          className="anim-balance-pulse mt-4 flex flex-wrap divide-y divide-[#e5e7eb] border-t border-[#e5e7eb] pt-3 sm:divide-x sm:divide-y-0"
+        >
+          <div className="pr-8 pb-2 sm:pb-0">
+            <p className="text-xs text-[#6b7280]">Saldo de acopios</p>
+            <p
+              className={`mt-0.5 text-lg font-semibold tabular-nums ${
+                saldoAcopiosNegativo ? "text-[#dc2626]" : "text-[#16a34a]"
+              }`}
+            >
+              {formatMonedaArs(resumen.saldo_acopios_cts)}
+            </p>
+            <p className="text-[11px] text-[#6b7280]">
+              {saldoAcopiosNegativo ? "Deuda en cuenta de acopios" : "A favor o al día"}
+            </p>
+          </div>
+
+          <div className="pt-2 sm:pt-0 sm:pl-8">
+            <p className="text-xs text-[#6b7280]">Entregas directas / deuda</p>
+            <p
+              className={`mt-0.5 text-lg font-semibold tabular-nums ${
+                resumen.saldo_entregas_directas_cts > 0 ? "text-[#ea580c]" : "text-[#1f2937]"
+              }`}
+            >
+              {formatMonedaArs(resumen.saldo_entregas_directas_cts)}
+            </p>
+            <p className="text-[11px] text-[#6b7280]">Cuenta separada de acopios</p>
+          </div>
+        </div>
+      </header>
+
+      <nav
+        aria-label="Secciones de la obra"
+        className="flex border-b border-[#e5e7eb] bg-[#f9fafb] px-6"
+      >
+        {TABS.map((t) => {
+          const active = tab === t.id;
+          return (
+            <button
+              key={t.id}
+              type="button"
+              onClick={() => setTab(t.id)}
+              className={`relative px-4 py-2.5 text-sm font-medium transition-colors ${
+                active ? "text-[#c5171a]" : "text-[#6b7280] hover:text-[#1f2937]"
+              }`}
+            >
+              {t.label}
+              {active && (
+                <span className="absolute right-0 bottom-0 left-0 h-0.5 bg-[#c5171a] transition-all" />
+              )}
+            </button>
+          );
+        })}
+      </nav>
+
+      <div className="flex-1 overflow-y-auto px-6 py-4">
+        {tab === "acopios" &&
+          (resumen.acopios.length === 0 ? (
+            <p className="py-8 text-sm text-[#6b7280]">
+              Esta obra todavía no tiene acopios registrados.
+            </p>
+          ) : (
+            <table className="w-full text-left text-sm">
+              <thead className="border-b border-[#e5e7eb] text-xs text-[#6b7280]">
+                <tr>
+                  <th className="py-2.5 pr-3 font-medium">Fecha</th>
+                  <th className="py-2.5 pr-3 font-medium">Producto</th>
+                  <th className="py-2.5 pr-3 text-right font-medium">Comprado</th>
+                  <th className="py-2.5 pr-3 text-right font-medium">Entregado</th>
+                  <th className="py-2.5 pr-3 text-right font-medium">Pendiente</th>
+                  <th className="py-2.5 pr-3 text-right font-medium">Precio fijo c/IVA</th>
+                  <th className="py-2.5 pr-3 font-medium">Estado</th>
+                  <th className="py-2.5 text-right font-medium">Acciones</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#e5e7eb]">
+                {resumen.acopios.map((ac) => {
+                  const rowKey = `ac-${ac.id}`;
+                  const anulado = ac.estado === "ANULADO";
+                  return (
+                    <tr
+                      key={ac.id}
+                      onContextMenu={(e) =>
+                        openMenu(e, [
+                          ...(ac.estado === "VIGENTE"
+                            ? [
+                                {
+                                  id: "entregar",
+                                  label: "Registrar entrega de este acopio",
+                                  onSelect: () => setModal({ kind: "nueva-entrega", acopio: ac }),
+                                },
+                              ]
+                            : []),
+                          ...(!anulado
+                            ? [
+                                {
+                                  id: "devolucion",
+                                  label: "Devolver material (precio original)",
+                                  onSelect: () =>
+                                    setModal({
+                                      kind: "correccion",
+                                      modo: { kind: "devolucion", acopio: ac },
+                                    }),
+                                },
+                                {
+                                  id: "cambio",
+                                  label: "Cambiar material",
+                                  onSelect: () =>
+                                    setModal({
+                                      kind: "correccion",
+                                      modo: { kind: "cambio", acopio: ac },
+                                    }),
+                                },
+                                {
+                                  id: "anular",
+                                  label: "Anular acopio",
+                                  danger: true,
+                                  onSelect: () =>
+                                    setModal({
+                                      kind: "correccion",
+                                      modo: {
+                                        kind: "anular",
+                                        entidad: "acopios",
+                                        id: ac.id,
+                                        descripcion: `Acopio #${ac.id} (${ac.producto_descripcion})`,
+                                      },
+                                    }),
+                                },
+                              ]
+                            : [
+                                {
+                                  id: "traza",
+                                  label: "Ver trazabilidad",
+                                  onSelect: () => setTab("trazabilidad"),
+                                },
+                              ]),
+                        ])
+                      }
+                      className={`transition-colors hover:bg-[#eceef1] ${
+                        anulado ? "opacity-55" : ""
+                      } ${flashKey === rowKey ? "anim-row-flash" : ""}`}
+                    >
+                      <td className="py-2.5 pr-3 text-xs tabular-nums text-[#6b7280]">
+                        {formatFechaCorta(ac.fecha)}
+                      </td>
+                      <td className="py-2.5 pr-3">
+                        <span className="font-medium text-[#1f2937]">
+                          {ac.producto_descripcion}
+                        </span>
+                        <span className="ml-2 text-xs text-[#6b7280]">{ac.producto_codigo}</span>
+                      </td>
+                      <td className="py-2.5 pr-3 text-right tabular-nums">
+                        {formatQtyMilli(ac.cantidad_comprometida_m)}
+                      </td>
+                      <td className="py-2.5 pr-3 text-right tabular-nums text-[#6b7280]">
+                        {formatQtyMilli(ac.cantidad_entregada_m)}
+                      </td>
+                      <td className="py-2.5 pr-3 text-right font-medium tabular-nums text-[#ea580c]">
+                        {formatQtyMilli(ac.cantidad_pendiente_m)}
+                      </td>
+                      <td className="py-2.5 pr-3 text-right tabular-nums">
+                        {formatMonedaArs(ac.precio_apl_con_iva_cts)}
+                      </td>
+                      <td className="py-2.5 pr-3 text-xs">
+                        <span
+                          className={
+                            ac.estado === "ANULADO"
+                              ? "font-medium text-[#dc2626]"
+                              : ac.estado === "COMPLETADO"
+                                ? "font-medium text-[#16a34a]"
+                                : "text-[#ea580c]"
+                          }
+                        >
+                          {ac.estado}
+                        </span>
+                      </td>
+                      <td className="py-2.5 text-right whitespace-nowrap">
+                        {!anulado && (
+                          <>
+                            {ac.estado === "VIGENTE" && (
+                              <button
+                                type="button"
+                                onClick={() => setModal({ kind: "nueva-entrega", acopio: ac })}
+                                className="mr-3 text-xs font-medium text-[#c5171a] hover:underline"
+                              >
+                                Entregar
+                              </button>
+                            )}
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setModal({
+                                  kind: "correccion",
+                                  modo: { kind: "devolucion", acopio: ac },
+                                })
+                              }
+                              className="mr-3 text-xs font-medium text-[#6b7280] hover:text-[#1f2937]"
+                            >
+                              Devolver
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setModal({
+                                  kind: "correccion",
+                                  modo: {
+                                    kind: "anular",
+                                    entidad: "acopios",
+                                    id: ac.id,
+                                    descripcion: `Acopio #${ac.id} (${ac.producto_descripcion})`,
+                                  },
+                                })
+                              }
+                              className="text-xs font-medium text-[#dc2626] hover:underline"
+                            >
+                              Anular
+                            </button>
+                          </>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          ))}
+
+        {tab === "pagos" &&
+          (resumen.pagos.length === 0 ? (
+            <p className="py-8 text-sm text-[#6b7280]">
+              Esta obra todavía no tiene pagos registrados.
+            </p>
+          ) : (
+            <table className="w-full text-left text-sm">
+              <thead className="border-b border-[#e5e7eb] text-xs text-[#6b7280]">
+                <tr>
+                  <th className="py-2.5 pr-3 font-medium">Fecha</th>
+                  <th className="py-2.5 pr-3 font-medium">Medio</th>
+                  <th className="py-2.5 pr-3 font-medium">Recibo</th>
+                  <th className="py-2.5 pr-3 text-right font-medium">Monto total</th>
+                  <th className="py-2.5 pr-3 text-right font-medium">Remanente FIFO</th>
+                  <th className="py-2.5 pr-3 font-medium">Estado</th>
+                  <th className="py-2.5 text-right font-medium">Acciones</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#e5e7eb]">
+                {resumen.pagos.map((p) => {
+                  const rowKey = `pago-${p.id}`;
+                  const activo = p.estado === "CONFIRMADO";
+                  return (
+                    <tr
+                      key={p.id}
+                      onContextMenu={(e) =>
+                        openMenu(
+                          e,
+                          activo
+                            ? [
+                                {
+                                  id: "editar",
+                                  label: "Modificar pago",
+                                  onSelect: () => setModal({ kind: "editar-pago", pago: p }),
+                                },
+                                {
+                                  id: "anular",
+                                  label: "Anular pago",
+                                  danger: true,
+                                  onSelect: () =>
+                                    setModal({
+                                      kind: "correccion",
+                                      modo: {
+                                        kind: "anular",
+                                        entidad: "pagos",
+                                        id: p.id,
+                                        descripcion: `Pago #${p.id} (${formatMonedaArs(p.monto_total_cts)})`,
+                                      },
+                                    }),
+                                },
+                              ]
+                            : [
+                                {
+                                  id: "traza",
+                                  label: "Ver trazabilidad",
+                                  onSelect: () => setTab("trazabilidad"),
+                                },
+                              ],
+                        )
+                      }
+                      className={`transition-colors hover:bg-[#eceef1] ${
+                        activo ? "" : "opacity-55"
+                      } ${flashKey === rowKey ? "anim-row-flash" : ""}`}
+                    >
+                      <td className="py-2.5 pr-3 text-xs tabular-nums text-[#6b7280]">
+                        {formatFechaCorta(p.fecha_pago)}
+                      </td>
+                      <td className="py-2.5 pr-3">{p.medio_pago}</td>
+                      <td className="py-2.5 pr-3 text-xs text-[#6b7280]">
+                        {p.numero_recibo ?? "-"}
+                      </td>
+                      <td className="py-2.5 pr-3 text-right font-medium tabular-nums text-[#16a34a]">
+                        {formatMonedaArs(p.monto_total_cts)}
+                      </td>
+                      <td className="py-2.5 pr-3 text-right tabular-nums text-[#6b7280]">
+                        {formatMonedaArs(p.monto_remanente_cts)}
+                      </td>
+                      <td className="py-2.5 pr-3 text-xs">{p.estado}</td>
+                      <td className="py-2.5 text-right whitespace-nowrap">
+                        {activo && (
+                          <>
+                            <button
+                              type="button"
+                              onClick={() => setModal({ kind: "editar-pago", pago: p })}
+                              className="mr-3 text-xs font-medium text-[#6b7280] hover:text-[#1f2937]"
+                            >
+                              Editar
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setModal({
+                                  kind: "correccion",
+                                  modo: {
+                                    kind: "revertir",
+                                    entidad: "pagos",
+                                    id: p.id,
+                                    descripcion: `Pago #${p.id} (${formatMonedaArs(p.monto_total_cts)})`,
+                                  },
+                                })
+                              }
+                              className="text-xs font-medium text-[#dc2626] hover:underline"
+                            >
+                              Revertir
+                            </button>
+                          </>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          ))}
+
+        {tab === "movimientos" &&
+          (resumen.movimientos.length === 0 ? (
+            <p className="py-8 text-sm text-[#6b7280]">No hay movimientos en esta obra.</p>
+          ) : (
+            <table className="w-full text-left text-sm">
+              <thead className="border-b border-[#e5e7eb] text-xs text-[#6b7280]">
+                <tr>
+                  <th className="py-2.5 pr-3 font-medium">Fecha</th>
+                  <th className="py-2.5 pr-3 font-medium">Tipo</th>
+                  <th className="py-2.5 pr-3 font-medium">Detalle</th>
+                  <th className="py-2.5 pr-3 text-right font-medium">Monto</th>
+                  <th className="py-2.5 pr-3 font-medium">Estado</th>
+                  <th className="py-2.5 font-medium">Equipo</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#e5e7eb]">
+                {resumen.movimientos.map((mov) => {
+                  const entidad = mapRefEntidad(mov);
+                  const activo = mov.estado === "ACTIVO";
+                  return (
+                    <tr
+                      key={mov.id}
+                      onContextMenu={(e) =>
+                        openMenu(
+                          e,
+                          activo && entidad !== null
+                            ? [
+                                {
+                                  id: "anular",
+                                  label: "Anular operación",
+                                  danger: true,
+                                  onSelect: () =>
+                                    setModal({
+                                      kind: "correccion",
+                                      modo: {
+                                        kind: "anular",
+                                        entidad,
+                                        id: mov.tipo === "AJUSTE" ? mov.id : mov.ref_id,
+                                        descripcion: `${mov.tipo}: ${mov.detalle}`,
+                                      },
+                                    }),
+                                },
+                                {
+                                  id: "traza",
+                                  label: "Ver trazabilidad",
+                                  onSelect: () => setTab("trazabilidad"),
+                                },
+                              ]
+                            : [
+                                {
+                                  id: "traza",
+                                  label: "Ver trazabilidad",
+                                  onSelect: () => setTab("trazabilidad"),
+                                },
+                              ],
+                        )
+                      }
+                      className={`transition-colors hover:bg-[#eceef1] ${
+                        activo ? "" : "opacity-55"
+                      }`}
+                    >
+                      <td className="py-2.5 pr-3 text-xs tabular-nums text-[#6b7280]">
+                        {formatFechaCorta(mov.fecha)}
+                      </td>
+                      <td className="py-2.5 pr-3 text-xs font-medium">{mov.tipo}</td>
+                      <td className="py-2.5 pr-3">{mov.detalle}</td>
+                      <td className="py-2.5 pr-3 text-right tabular-nums">
+                        {mov.monto_cts !== null ? formatMonedaArs(mov.monto_cts) : "-"}
+                      </td>
+                      <td className="py-2.5 pr-3 text-xs">{mov.estado}</td>
+                      <td className="py-2.5 text-xs text-[#6b7280]">{mov.equipo}</td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          ))}
+
+        {tab === "trazabilidad" &&
+          (correcciones.length === 0 ? (
+            <p className="py-8 text-sm text-[#6b7280]">No hay correcciones registradas aún.</p>
+          ) : (
+            <table className="w-full text-left text-sm">
+              <thead className="border-b border-[#e5e7eb] text-xs text-[#6b7280]">
+                <tr>
+                  <th className="py-2.5 pr-3 font-medium">Fecha y hora</th>
+                  <th className="py-2.5 pr-3 font-medium">Acción</th>
+                  <th className="py-2.5 pr-3 font-medium">Operación</th>
+                  <th className="py-2.5 pr-3 font-medium">Motivo</th>
+                  <th className="py-2.5 font-medium">Equipo</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#e5e7eb]">
+                {correcciones.map((c) => (
+                  <tr key={c.id} className="transition-colors hover:bg-[#eceef1]">
+                    <td className="py-2.5 pr-3 text-xs tabular-nums text-[#6b7280]">
+                      {formatFechaHora(c.fecha_hora)}
+                    </td>
+                    <td className="py-2.5 pr-3 text-xs font-medium text-[#1f2937]">{c.accion}</td>
+                    <td className="py-2.5 pr-3 text-xs text-[#6b7280]">
+                      {c.entidad} #{c.entidad_id}
+                    </td>
+                    <td className="py-2.5 pr-3">{c.motivo}</td>
+                    <td className="py-2.5 text-xs text-[#6b7280]">{c.equipo}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          ))}
+      </div>
+
+      {modal.kind === "nuevo-acopio" && (
+        <RegistrarAcopioModal
+          obraId={obraId}
+          onSaved={(msg, advertencia) => {
+            setModal({ kind: "none" });
+            notify(msg, "success");
+            if (advertencia !== null) {
+              notify(advertencia, "warning", 5200);
+            }
+            void cargarResumen(true);
+          }}
+          onCancel={() => setModal({ kind: "none" })}
+        />
+      )}
+
+      {modal.kind === "nuevo-pago" && (
+        <RegistrarPagoModal
+          obraId={obraId}
+          onSaved={(msg, pagoId) => handleOperacionGuardada(msg, `pago-${pagoId}`)}
+          onCancel={() => setModal({ kind: "none" })}
+        />
+      )}
+
+      {modal.kind === "editar-pago" && (
+        <RegistrarPagoModal
+          obraId={obraId}
+          pagoEditar={modal.pago}
+          onSaved={(msg, pagoId) => handleOperacionGuardada(msg, `pago-${pagoId}`)}
+          onCancel={() => setModal({ kind: "none" })}
+        />
+      )}
+
+      {modal.kind === "nueva-entrega" && (
+        <RegistrarEntregaModal
+          obraId={obraId}
+          acopiosVigentes={acopiosVigentes}
+          {...(modal.acopio !== undefined ? { acopioInicial: modal.acopio } : {})}
+          onSaved={(msg, advertencias) => {
+            setModal({ kind: "none" });
+            notify(msg, "success");
+            for (const adv of advertencias) {
+              notify(adv, "warning", 5200);
+            }
+            void cargarResumen(true);
+          }}
+          onCancel={() => setModal({ kind: "none" })}
+        />
+      )}
+
+      {modal.kind === "correccion" && (
+        <CorreccionModal
+          modo={modal.modo}
+          onSaved={(msg) => handleOperacionGuardada(msg)}
+          onCancel={() => setModal({ kind: "none" })}
+        />
+      )}
+    </div>
+  );
+}

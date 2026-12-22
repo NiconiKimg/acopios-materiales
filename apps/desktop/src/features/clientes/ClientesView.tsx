@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
+import { useContextMenu } from "../../components/ContextMenu";
+import { useToast } from "../../components/ToastProvider";
 import {
   type ClienteDetalle,
   type ClientePayload,
@@ -17,6 +19,8 @@ import {
   obtenerCliente,
   reactivarCliente,
 } from "../../lib/clientesApi";
+import { copyToClipboard } from "../../lib/formatters";
+import { ObraDetalleView } from "../obras/ObraDetalleView";
 import { ClienteFormModal } from "./ClienteFormModal";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { ObraFormModal } from "./ObraFormModal";
@@ -43,6 +47,8 @@ type ModalState =
   | { kind: "editar-obra"; obra: Obra };
 
 export function ClientesView() {
+  const { notify } = useToast();
+  const { openMenu } = useContextMenu();
   const [query, setQuery] = useState("");
   const [incluirInactivos, setIncluirInactivos] = useState(false);
   const [page, setPage] = useState(1);
@@ -50,10 +56,12 @@ export function ClientesView() {
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [detalle, setDetalle] = useState<ClienteDetalle | null>(null);
   const [detalleLoading, setDetalleLoading] = useState(false);
+  const [obraAbierta, setObraAbierta] = useState<{ id: number; clienteNombre: string } | null>(
+    null,
+  );
   const [modal, setModal] = useState<ModalState>({ kind: "none" });
   const [busy, setBusy] = useState(false);
   const [modalError, setModalError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
 
   const cargarClientes = useCallback(async () => {
     setListState({ kind: "loading" });
@@ -70,17 +78,20 @@ export function ClientesView() {
     }
   }, [query, incluirInactivos, page]);
 
-  const cargarDetalle = useCallback(async (id: number) => {
-    setDetalleLoading(true);
-    const res = await obtenerCliente(id);
-    if (res.ok) {
-      setDetalle(res.data);
-    } else {
-      setDetalle(null);
-      setNotice(res.error);
-    }
-    setDetalleLoading(false);
-  }, []);
+  const cargarDetalle = useCallback(
+    async (id: number) => {
+      setDetalleLoading(true);
+      const res = await obtenerCliente(id);
+      if (res.ok) {
+        setDetalle(res.data);
+      } else {
+        setDetalle(null);
+        notify(res.error, "error");
+      }
+      setDetalleLoading(false);
+    },
+    [notify],
+  );
 
   useEffect(() => {
     void cargarClientes();
@@ -112,7 +123,10 @@ export function ClientesView() {
     const isEdit = modal.kind === "editar-cliente";
     setModal({ kind: "none" });
     setSelectedId(res.data.id);
-    setNotice(isEdit ? "Datos del cliente actualizados." : "Cliente registrado correctamente.");
+    notify(
+      isEdit ? "Datos del cliente actualizados." : "Cliente registrado correctamente.",
+      "success",
+    );
     await cargarClientes();
     await cargarDetalle(res.data.id);
   }
@@ -124,11 +138,11 @@ export function ClientesView() {
     setModal({ kind: "none" });
 
     if (!res.ok) {
-      setNotice(res.error);
+      notify(res.error, "error");
       return;
     }
 
-    setNotice(res.data.mensaje);
+    notify(res.data.mensaje, "success");
     if (res.data.accion === "ELIMINACION_FISICA") {
       setSelectedId(null);
       setDetalle(null);
@@ -144,11 +158,11 @@ export function ClientesView() {
     setBusy(false);
 
     if (!res.ok) {
-      setNotice(res.error);
+      notify(res.error, "error");
       return;
     }
 
-    setNotice("Cliente reactivado.");
+    notify("Cliente reactivado.", "success");
     await cargarClientes();
     await cargarDetalle(cliente.id);
   }
@@ -174,9 +188,19 @@ export function ClientesView() {
     const isEdit = modal.kind === "editar-obra";
     const ownerId = res.data.cliente_id;
     setModal({ kind: "none" });
-    setNotice(isEdit ? "Obra actualizada." : "Obra registrada correctamente.");
+    notify(isEdit ? "Obra actualizada." : "Obra registrada correctamente.", "success");
     await cargarClientes();
     await cargarDetalle(ownerId);
+  }
+
+  if (obraAbierta !== null) {
+    return (
+      <ObraDetalleView
+        obraId={obraAbierta.id}
+        clienteNombre={obraAbierta.clienteNombre}
+        onBack={() => setObraAbierta(null)}
+      />
+    );
   }
 
   const totalPages =
@@ -197,24 +221,11 @@ export function ClientesView() {
             setModalError(null);
             setModal({ kind: "nuevo-cliente" });
           }}
-          className="rounded-md bg-[#c5171a] px-4 py-2 text-sm font-medium text-white hover:bg-[#a81215]"
+          className="btn-tactile rounded-md bg-[#c5171a] px-4 py-2 text-sm font-medium text-white hover:bg-[#a81215]"
         >
           Nuevo cliente
         </button>
       </header>
-
-      {notice !== null && (
-        <div className="flex items-center justify-between border-b border-[#e5e7eb] bg-[#f9fafb] px-6 py-2 text-sm text-[#1f2937]">
-          <span>{notice}</span>
-          <button
-            type="button"
-            onClick={() => setNotice(null)}
-            className="text-xs font-medium text-[#6b7280] hover:text-[#1f2937]"
-          >
-            Cerrar
-          </button>
-        </div>
-      )}
 
       <div className="flex flex-1 flex-col overflow-hidden lg:flex-row">
         <section className="flex w-full flex-col border-b border-[#e5e7eb] lg:w-1/2 lg:border-b-0 lg:border-r">
@@ -289,6 +300,68 @@ export function ClientesView() {
                       <button
                         type="button"
                         onClick={() => setSelectedId(item.id)}
+                        onContextMenu={(e) =>
+                          openMenu(e, [
+                            {
+                              id: "ver",
+                              label: "Ver ficha y obras",
+                              onSelect: () => setSelectedId(item.id),
+                            },
+                            ...(item.activo
+                              ? [
+                                  {
+                                    id: "nueva-obra",
+                                    label: "Registrar obra",
+                                    onSelect: () => {
+                                      setModalError(null);
+                                      setModal({ kind: "nueva-obra", clienteId: item.id });
+                                    },
+                                  },
+                                ]
+                              : []),
+                            {
+                              id: "editar",
+                              label: "Editar datos",
+                              onSelect: () => {
+                                setModalError(null);
+                                setModal({ kind: "editar-cliente", cliente: item });
+                              },
+                            },
+                            {
+                              id: "copiar-dni",
+                              label: "Copiar DNI / CUIT",
+                              onSelect: () => {
+                                void copyToClipboard(item.dni_cuit);
+                                notify("DNI/CUIT copiado.", "info");
+                              },
+                            },
+                            {
+                              id: "copiar-tel",
+                              label: "Copiar teléfono",
+                              onSelect: () => {
+                                void copyToClipboard(item.telefono);
+                                notify("Teléfono copiado.", "info");
+                              },
+                            },
+                            ...(item.activo
+                              ? [
+                                  {
+                                    id: "baja",
+                                    label: "Dar de baja",
+                                    danger: true,
+                                    onSelect: () =>
+                                      setModal({ kind: "baja-cliente", cliente: item }),
+                                  },
+                                ]
+                              : [
+                                  {
+                                    id: "reactivar",
+                                    label: "Reactivar cliente",
+                                    onSelect: () => void handleReactivar(item),
+                                  },
+                                ]),
+                          ])
+                        }
                         className={`flex w-full items-center justify-between gap-4 px-6 py-3 text-left transition-colors ${
                           isSelected ? "bg-[#e5e7eb]" : "hover:bg-[#eceef1]"
                         } ${item.activo ? "" : "opacity-65"}`}
@@ -433,32 +506,68 @@ export function ClientesView() {
                   </p>
                 ) : (
                   <ul className="mt-3 divide-y divide-[#e5e7eb] border-t border-b border-[#e5e7eb]">
-                    {detalle.obras.map((obra) => (
-                      <li key={obra.id} className="flex items-start justify-between gap-4 py-3">
-                        <div className="min-w-0">
-                          <p className="text-sm font-medium text-[#1f2937]">
-                            {obra.nombre}
-                            <span className="ml-2 text-xs font-normal text-[#6b7280]">
-                              {ESTADO_OBRA_LABEL[obra.estado]}
-                            </span>
-                          </p>
-                          <p className="text-xs text-[#6b7280]">{obra.direccion}</p>
-                          {obra.observaciones !== null && (
-                            <p className="mt-0.5 text-xs text-[#6b7280]">{obra.observaciones}</p>
-                          )}
-                        </div>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setModalError(null);
-                            setModal({ kind: "editar-obra", obra });
-                          }}
-                          className="shrink-0 text-xs font-medium text-[#6b7280] hover:text-[#1f2937]"
+                    {detalle.obras.map((obra) => {
+                      const clienteNombre = formatClienteNombre(detalle.cliente);
+                      return (
+                        <li
+                          key={obra.id}
+                          onContextMenu={(e) =>
+                            openMenu(e, [
+                              {
+                                id: "abrir-obra",
+                                label: "Ver detalle y saldos",
+                                onSelect: () => setObraAbierta({ id: obra.id, clienteNombre }),
+                              },
+                              {
+                                id: "editar-obra",
+                                label: "Editar obra",
+                                onSelect: () => {
+                                  setModalError(null);
+                                  setModal({ kind: "editar-obra", obra });
+                                },
+                              },
+                            ])
+                          }
+                          className="flex items-start justify-between gap-4 py-3"
                         >
-                          Editar
-                        </button>
-                      </li>
-                    ))}
+                          <div className="min-w-0">
+                            <button
+                              type="button"
+                              onClick={() => setObraAbierta({ id: obra.id, clienteNombre })}
+                              className="text-left text-sm font-medium text-[#1f2937] hover:text-[#c5171a]"
+                            >
+                              {obra.nombre}
+                              <span className="ml-2 text-xs font-normal text-[#6b7280]">
+                                {ESTADO_OBRA_LABEL[obra.estado]}
+                              </span>
+                            </button>
+                            <p className="text-xs text-[#6b7280]">{obra.direccion}</p>
+                            {obra.observaciones !== null && (
+                              <p className="mt-0.5 text-xs text-[#6b7280]">{obra.observaciones}</p>
+                            )}
+                          </div>
+                          <div className="flex shrink-0 items-center gap-3">
+                            <button
+                              type="button"
+                              onClick={() => setObraAbierta({ id: obra.id, clienteNombre })}
+                              className="text-xs font-medium text-[#c5171a] hover:underline"
+                            >
+                              Abrir cuenta
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setModalError(null);
+                                setModal({ kind: "editar-obra", obra });
+                              }}
+                              className="text-xs font-medium text-[#6b7280] hover:text-[#1f2937]"
+                            >
+                              Editar
+                            </button>
+                          </div>
+                        </li>
+                      );
+                    })}
                   </ul>
                 )}
               </div>

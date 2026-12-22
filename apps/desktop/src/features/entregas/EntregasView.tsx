@@ -1,0 +1,316 @@
+import { useCallback, useEffect, useState } from "react";
+import { CloseButton } from "../../components/CloseButton";
+import { useContextMenu } from "../../components/ContextMenu";
+import { useToast } from "../../components/ToastProvider";
+import {
+  copyToClipboard,
+  formatFechaCorta,
+  formatMonedaArs,
+  formatQtyMilli,
+} from "../../lib/formatters";
+import {
+  type DetalleCompletoEntrega,
+  type EntregaListaItem,
+  listarEntregas,
+  obtenerEntrega,
+} from "../../lib/operacionesApi";
+import { CorreccionModal, type ModoCorreccionModal } from "../obras/CorreccionModal";
+
+const PAGE_SIZE = 20;
+
+export function EntregasView() {
+  const { notify } = useToast();
+  const { openMenu } = useContextMenu();
+  const [query, setQuery] = useState("");
+  const [desde, setDesde] = useState("");
+  const [hasta, setHasta] = useState("");
+  const [page, setPage] = useState(1);
+  const [items, setItems] = useState<EntregaListaItem[]>([]);
+  const [total, setTotal] = useState(0);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [detalle, setDetalle] = useState<DetalleCompletoEntrega | null>(null);
+  const [correccionModo, setCorreccionModo] = useState<ModoCorreccionModal | null>(null);
+
+  const cargar = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    const res = await listarEntregas({
+      q: query,
+      fechaDesde: desde,
+      fechaHasta: hasta,
+      page,
+      pageSize: PAGE_SIZE,
+    });
+    setLoading(false);
+    if (!res.ok) {
+      setError(res.error);
+      return;
+    }
+    setItems(res.data.items);
+    setTotal(res.data.total);
+  }, [query, desde, hasta, page]);
+
+  useEffect(() => {
+    void cargar();
+  }, [cargar]);
+
+  async function verDetalle(id: number) {
+    const res = await obtenerEntrega(id);
+    if (!res.ok) {
+      notify(res.error, "error");
+      return;
+    }
+    setDetalle(res.data);
+  }
+
+  const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+
+  return (
+    <div className="flex h-full flex-col bg-white">
+      <header className="border-b border-[#e5e7eb] px-6 py-4">
+        <h1 className="text-xl font-semibold text-[#1f2937]">Entregas</h1>
+        <p className="text-sm text-[#6b7280]">
+          Historial paginado de retiros de materiales por obra y retirador.
+        </p>
+      </header>
+
+      <div className="flex flex-wrap items-center gap-3 border-b border-[#e5e7eb] px-6 py-3">
+        <input
+          type="search"
+          placeholder="Buscar por cliente, obra, retirador o producto"
+          value={query}
+          onChange={(e) => {
+            setQuery(e.target.value);
+            setPage(1);
+          }}
+          className="min-w-[220px] flex-1 rounded-md border border-[#e5e7eb] bg-[#f9fafb] px-3 py-1.5 text-sm focus:border-[#c5171a] focus:outline-none"
+        />
+        <input
+          type="date"
+          aria-label="Fecha desde"
+          value={desde}
+          onChange={(e) => {
+            setDesde(e.target.value);
+            setPage(1);
+          }}
+          className="rounded-md border border-[#e5e7eb] bg-[#f9fafb] px-3 py-1.5 text-sm"
+        />
+        <input
+          type="date"
+          aria-label="Fecha hasta"
+          value={hasta}
+          onChange={(e) => {
+            setHasta(e.target.value);
+            setPage(1);
+          }}
+          className="rounded-md border border-[#e5e7eb] bg-[#f9fafb] px-3 py-1.5 text-sm"
+        />
+      </div>
+
+      <div className="flex-1 overflow-y-auto px-6">
+        {loading && <p className="py-8 text-sm text-[#6b7280]">Cargando entregas...</p>}
+        {!loading && error !== null && <p className="py-8 text-sm text-[#dc2626]">{error}</p>}
+        {!loading && error === null && items.length === 0 && (
+          <p className="py-10 text-sm text-[#6b7280]">
+            No se encontraron entregas con los filtros actuales.
+          </p>
+        )}
+
+        {!loading && error === null && items.length > 0 && (
+          <table className="w-full text-left text-sm">
+            <thead className="border-b border-[#e5e7eb] text-xs text-[#6b7280]">
+              <tr>
+                <th className="py-3 pr-3 font-medium">N.°</th>
+                <th className="py-3 pr-3 font-medium">Fecha</th>
+                <th className="py-3 pr-3 font-medium">Cliente / Obra</th>
+                <th className="py-3 pr-3 font-medium">Retiró</th>
+                <th className="py-3 pr-3 text-right font-medium">Ítems</th>
+                <th className="py-3 pr-3 font-medium">Estado</th>
+                <th className="py-3 text-right font-medium">Acciones</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-[#e5e7eb]">
+              {items.map((ent) => {
+                const activa = ent.estado === "CONFIRMADO";
+                return (
+                  <tr
+                    key={ent.id}
+                    onContextMenu={(e) =>
+                      openMenu(e, [
+                        {
+                          id: "detalle",
+                          label: "Ver detalle",
+                          onSelect: () => void verDetalle(ent.id),
+                        },
+                        {
+                          id: "copiar-dni",
+                          label: "Copiar DNI de quien retira",
+                          onSelect: () => {
+                            void copyToClipboard(ent.retirador_dni);
+                            notify("DNI copiado al portapapeles.", "info");
+                          },
+                        },
+                        ...(activa
+                          ? [
+                              {
+                                id: "anular",
+                                label: "Anular entrega",
+                                danger: true,
+                                onSelect: () =>
+                                  setCorreccionModo({
+                                    kind: "anular",
+                                    entidad: "entregas",
+                                    id: ent.id,
+                                    descripcion: `Entrega #${ent.id} (${ent.obra_nombre})`,
+                                  }),
+                              },
+                            ]
+                          : []),
+                      ])
+                    }
+                    className={`transition-colors hover:bg-[#eceef1] ${activa ? "" : "opacity-55"}`}
+                  >
+                    <td className="py-2.5 pr-3 text-xs tabular-nums text-[#6b7280]">#{ent.id}</td>
+                    <td className="py-2.5 pr-3 text-xs tabular-nums text-[#6b7280]">
+                      {formatFechaCorta(ent.fecha_entrega)}
+                    </td>
+                    <td className="py-2.5 pr-3">
+                      <p className="font-medium text-[#1f2937]">{ent.cliente_nombre}</p>
+                      <p className="text-xs text-[#6b7280]">{ent.obra_nombre}</p>
+                    </td>
+                    <td className="py-2.5 pr-3">
+                      <p>{ent.retirador_nombre}</p>
+                      <p className="text-xs tabular-nums text-[#6b7280]">DNI {ent.retirador_dni}</p>
+                    </td>
+                    <td className="py-2.5 pr-3 text-right tabular-nums">{ent.cantidad_items}</td>
+                    <td className="py-2.5 pr-3 text-xs">{ent.estado}</td>
+                    <td className="py-2.5 text-right whitespace-nowrap">
+                      <button
+                        type="button"
+                        onClick={() => void verDetalle(ent.id)}
+                        className="text-xs font-medium text-[#c5171a] hover:underline"
+                      >
+                        Ver detalle
+                      </button>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        )}
+      </div>
+
+      {total > 0 && (
+        <div className="flex items-center justify-between border-t border-[#e5e7eb] px-6 py-2.5 text-xs text-[#6b7280]">
+          <span className="tabular-nums">{total} entregas</span>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              disabled={page <= 1}
+              onClick={() => setPage((p) => Math.max(1, p - 1))}
+              className="rounded border border-[#e5e7eb] px-2.5 py-1 text-[#1f2937] disabled:opacity-40"
+            >
+              Anterior
+            </button>
+            <span className="tabular-nums">
+              {page} / {totalPages}
+            </span>
+            <button
+              type="button"
+              disabled={page >= totalPages}
+              onClick={() => setPage((p) => p + 1)}
+              className="rounded border border-[#e5e7eb] px-2.5 py-1 text-[#1f2937] disabled:opacity-40"
+            >
+              Siguiente
+            </button>
+          </div>
+        </div>
+      )}
+
+      {detalle !== null && (
+        <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/30 p-4">
+          <dialog
+            open
+            aria-modal="true"
+            aria-label={`Detalle entrega #${detalle.entrega.id}`}
+            className="anim-pop-in m-0 w-full max-w-2xl rounded-lg border border-[#e5e7eb] bg-white p-0 text-[#1f2937] shadow-xl"
+          >
+            <div className="flex items-center justify-between border-b border-[#e5e7eb] px-6 py-4">
+              <div>
+                <h2 className="text-base font-semibold">Entrega #{detalle.entrega.id}</h2>
+                <p className="text-xs text-[#6b7280]">
+                  {detalle.cliente_nombre} | {detalle.obra_nombre} |{" "}
+                  {formatFechaCorta(detalle.entrega.fecha_entrega)}
+                </p>
+              </div>
+              <CloseButton onClick={() => setDetalle(null)} />
+            </div>
+
+            <div className="space-y-4 px-6 py-5 text-sm">
+              <p className="text-xs text-[#6b7280]">
+                Retiró:{" "}
+                <strong className="text-[#1f2937]">{detalle.entrega.retirador_nombre}</strong> (DNI{" "}
+                {detalle.entrega.retirador_dni}) | Estado: {detalle.entrega.estado}
+              </p>
+
+              {detalle.detalles.length > 0 && (
+                <div>
+                  <h3 className="text-xs font-semibold uppercase tracking-wide text-[#6b7280]">
+                    Contra acopios
+                  </h3>
+                  <ul className="mt-1 divide-y divide-[#e5e7eb] border-t border-b border-[#e5e7eb]">
+                    {detalle.detalles.map((d) => (
+                      <li key={d.id} className="flex justify-between py-2">
+                        <span>
+                          {d.producto_descripcion} x{formatQtyMilli(d.cantidad_m)} (acopio #
+                          {d.acopio_id})
+                        </span>
+                        <span className="tabular-nums">
+                          {formatMonedaArs(d.subtotal_con_iva_cts)}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+
+              {detalle.entregas_directas.length > 0 && (
+                <div>
+                  <h3 className="text-xs font-semibold uppercase tracking-wide text-[#6b7280]">
+                    Entregas directas / excedentes
+                  </h3>
+                  <ul className="mt-1 divide-y divide-[#e5e7eb] border-t border-b border-[#e5e7eb]">
+                    {detalle.entregas_directas.map((ed) => (
+                      <li key={ed.id} className="flex justify-between py-2">
+                        <span>
+                          {ed.producto_descripcion} x{formatQtyMilli(ed.cantidad_m)} ({ed.origen})
+                        </span>
+                        <span className="tabular-nums">
+                          {formatMonedaArs(ed.subtotal_con_iva_cts)}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+            </div>
+          </dialog>
+        </div>
+      )}
+
+      {correccionModo !== null && (
+        <CorreccionModal
+          modo={correccionModo}
+          onSaved={(msg) => {
+            setCorreccionModo(null);
+            notify(msg, "success");
+            void cargar();
+          }}
+          onCancel={() => setCorreccionModo(null)}
+        />
+      )}
+    </div>
+  );
+}
