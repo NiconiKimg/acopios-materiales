@@ -26,7 +26,7 @@ El alcance inicial comprende las áreas funcionales confirmadas en [DEC-004](../
 
 | # | Área funcional | Descripción general |
 | :---: | :--- | :--- |
-| 1 | **Clientes** | Alta (Nombre/Razón social, Apellido, DNI/CUIT único, Teléfono; apodo y observaciones opcionales), consulta, edición, baja física sin relaciones y baja lógica con opción de reactivación cuando tiene historial. Un cliente puede tener múltiples obras. |
+| 1 | **Clientes** | Alta (Nombre/Razón social, Apellido, DNI/CUIT único, Teléfono; observaciones opcionales), consulta, edición, baja física sin relaciones y baja lógica con opción de reactivación cuando tiene historial. Un cliente puede tener múltiples obras. |
 | 2 | **Obras** | Gestión completa de obras asociadas a clientes (Nombre y Dirección obligatorios, observaciones opcionales) y seguimiento independiente por obra. Una obra admite múltiples acopios. |
 | 3 | **Acopios** | Modalidad mixta (materiales concretos con precio congelado y dinero libre a cuenta), soporte de descuentos por porcentaje y precio especial acordado, advertencia si supera saldo disponible (saldo negativo permitido) y confirmación opcional para actualizar el catálogo al cambiar un precio. |
 | 4 | **Pagos y aportes** | Registro de monto, fecha, medio de pago (efectivo, transferencia, cheque, tarjeta), número de recibo o referencia y observación, con consumo FIFO por tramos de aporte en dinero a cuenta. |

@@ -2,10 +2,16 @@
 
 mod clientes;
 mod error;
+mod excel_import;
+mod productos;
 mod types;
 
 pub use clientes::{
     AccionBajaCliente, ClienteInput, ClienteValidado, EstadoObra, ObraInput, ObraValidada,
 };
 pub use error::DomainError;
+pub use excel_import::{
+    FilaExcelParseada, PlanillaExcelLeida, parse_lista_precios_xlsx, parse_price_cents,
+};
+pub use productos::{OrigenPrecio, ProductoInput, ProductoValidado, es_precio_comodin};
 pub use types::{Bps, Cents, MilliQty, validar_campo_obligatorio, validar_motivo};

@@ -10,7 +10,6 @@ pub struct ClienteInput {
     pub es_persona_juridica: bool,
     pub dni_cuit: String,
     pub telefono: String,
-    pub apodo: Option<String>,
     pub observaciones: Option<String>,
 }
 
@@ -20,7 +19,6 @@ pub struct ClienteValidado {
     pub apellido: Option<String>,
     pub dni_cuit: String,
     pub telefono: String,
-    pub apodo: Option<String>,
     pub observaciones: Option<String>,
 }
 
@@ -44,7 +42,6 @@ impl ClienteInput {
             apellido,
             dni_cuit,
             telefono,
-            apodo: normalizar_opcional(self.apodo.as_deref()),
             observaciones: normalizar_opcional(self.observaciones.as_deref()),
         })
     }
@@ -137,7 +134,6 @@ mod tests {
             es_persona_juridica: false,
             dni_cuit: " 30123456 ".to_owned(),
             telefono: " 3415550000 ".to_owned(),
-            apodo: Some("   ".to_owned()),
             observaciones: None,
         }
     }
@@ -152,7 +148,6 @@ mod tests {
                 apellido: Some("Pérez".to_owned()),
                 dni_cuit: "30123456".to_owned(),
                 telefono: "3415550000".to_owned(),
-                apodo: None,
                 observaciones: None,
             })
         );
@@ -182,7 +177,6 @@ mod tests {
             es_persona_juridica: true,
             dni_cuit: "30-71111111-9".to_owned(),
             telefono: "3414440000".to_owned(),
-            apodo: Some("Sur SA".to_owned()),
             observaciones: Some("Cuenta corriente".to_owned()),
         };
 
@@ -193,7 +187,6 @@ mod tests {
                 apellido: None,
                 dni_cuit: "30-71111111-9".to_owned(),
                 telefono: "3414440000".to_owned(),
-                apodo: Some("Sur SA".to_owned()),
                 observaciones: Some("Cuenta corriente".to_owned()),
             })
         );

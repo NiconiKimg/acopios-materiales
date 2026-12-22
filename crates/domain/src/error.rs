@@ -31,4 +31,13 @@ pub enum DomainError {
 
     #[error("El estado de obra '{0}' no es válido")]
     EstadoObraInvalido(String),
+
+    #[error("No se encontró el producto con identificador {0}")]
+    ProductoNoEncontrado(i64),
+
+    #[error("El precio '{0}' no puede ser negativo")]
+    PrecioInvalido(&'static str),
+
+    #[error("No se pudo leer la planilla Excel: {0}")]
+    ArchivoExcelInvalido(String),
 }

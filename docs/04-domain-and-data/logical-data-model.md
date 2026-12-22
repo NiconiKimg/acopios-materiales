@@ -45,7 +45,7 @@ erDiagram
 
 | Entidad lógica | PK | UK | FKs | Atributos principales |
 | :--- | :--- | :--- | :--- | :--- |
-| `CLIENTE` | `id` | `dni_cuit` | - | `nombre_razon_social`, `apellido?`, `dni_cuit`, `telefono`, `apodo?`, `observaciones?`, `activo`, `creado_en`, `actualizado_en` |
+| `CLIENTE` | `id` | `dni_cuit` | - | `nombre_razon_social`, `apellido?`, `dni_cuit`, `telefono`, `observaciones?`, `activo`, `creado_en`, `actualizado_en` |
 | `OBRA` | `id` | - | `cliente_id -> CLIENTE` | `nombre`, `direccion`, `observaciones?`, `estado`, `creado_en`, `actualizado_en` |
 | `PRODUCTO` | `id` | - | - | `codigo` (no único globalmente por duplicados en planilla), `descripcion`, `categoria?`, `precio_sin_iva`, `precio_con_iva`, `activo`, `actualizado_en` |
 | `HISTORIAL_PRECIO` | `id` | - | `producto_id -> PRODUCTO` | `precio_sin_iva`, `precio_con_iva`, `vigente_desde`, `origen` |

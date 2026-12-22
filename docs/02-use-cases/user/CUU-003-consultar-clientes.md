@@ -13,7 +13,7 @@
 
 **Camino básico:**
 
-1. El Operador ingresa criterios de búsqueda (nombre, apellido, apodo o DNI/CUIT) y opcionalmente selecciona incluir inactivos.
+1. El Operador ingresa criterios de búsqueda (nombre, apellido o DNI/CUIT) y opcionalmente selecciona incluir inactivos.
 2. El sistema consulta y pagina los resultados en base de datos mostrando datos básicos y cantidad de obras.
 3. El Operador selecciona un cliente y el sistema muestra su ficha y el listado de obras con sus saldos separados.
 
