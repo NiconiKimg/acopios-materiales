@@ -3,6 +3,7 @@
 pub mod clientes;
 pub mod db;
 pub mod economia;
+pub mod entregas;
 pub mod error;
 pub mod http;
 pub mod obras;

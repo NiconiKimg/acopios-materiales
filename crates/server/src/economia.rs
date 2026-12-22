@@ -2,7 +2,7 @@ use axum::Json;
 use axum::extract::{Path, State};
 use axum::http::StatusCode;
 use pedemonte_domain::{
-    DomainError, ImputacionFifo, MedioPago, TramoAporteFifo, calcular_item_acopio,
+    DomainError, ImputacionFifo, MedioPago, ResultadoFifo, TramoAporteFifo, calcular_item_acopio,
     calcular_saldos_obra, consumir_aportes_fifo, es_precio_comodin, validar_campo_obligatorio,
 };
 use serde::{Deserialize, Serialize};
@@ -377,16 +377,17 @@ pub async fn registrar_acopio(
         }
 
         if req.aplicar_fifo {
-            let imputaciones = aplicar_fifo_tx(
+            let resultado_fifo = aplicar_fifo_tx(
                 &mut tx,
                 obra_id,
                 item.producto_id,
-                acopio_id,
+                Some(acopio_id),
+                None,
                 calc.cantidad_m,
                 &fecha,
             )
             .await?;
-            imputaciones_fifo.extend(imputaciones);
+            imputaciones_fifo.extend(resultado_fifo.imputaciones);
         }
 
         acopios_creados.push(AcopioResponse {
@@ -511,7 +512,7 @@ pub async fn obtener_resumen_obra(
     }))
 }
 
-async fn verificar_obra_existe(
+pub(crate) async fn verificar_obra_existe(
     tx: &mut Transaction<'_, Sqlite>,
     obra_id: i64,
 ) -> Result<(), ApiError> {
@@ -590,14 +591,15 @@ async fn insertar_pago_tx(
     })
 }
 
-async fn aplicar_fifo_tx(
+pub(crate) async fn aplicar_fifo_tx(
     tx: &mut Transaction<'_, Sqlite>,
     obra_id: i64,
     producto_id: i64,
-    acopio_id: i64,
+    acopio_id: Option<i64>,
+    entrega_id: Option<i64>,
     cantidad_m: pedemonte_domain::MilliQty,
     fecha_operacion: &str,
-) -> Result<Vec<ImputacionFifo>, ApiError> {
+) -> Result<ResultadoFifo, ApiError> {
     let pagos: Vec<(i64, i64, String)> = sqlx::query_as(
         "SELECT id, monto_remanente_cts, fecha_pago
          FROM pagos_aportes
@@ -668,10 +670,11 @@ async fn aplicar_fifo_tx(
                  pago_aporte_id, acopio_id, entrega_id, monto_imputado_cts,
                  fecha_precio_aplicado, precio_apl_sin_iva_cts, precio_apl_con_iva_cts,
                  estado, creado_en
-             ) VALUES (?1, ?2, NULL, ?3, ?4, ?5, ?6, 'ACTIVA', ?7)",
+             ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, 'ACTIVA', ?8)",
         )
         .bind(imp.pago_aporte_id)
         .bind(acopio_id)
+        .bind(entrega_id)
         .bind(imp.monto_imputado_cts)
         .bind(&imp.fecha_precio_aplicado)
         .bind(imp.precio_apl_sin_iva_cts)
@@ -681,10 +684,10 @@ async fn aplicar_fifo_tx(
         .await?;
     }
 
-    Ok(resultado.imputaciones)
+    Ok(resultado)
 }
 
-async fn calcular_saldos_obra_tx(
+pub(crate) async fn calcular_saldos_obra_tx(
     tx: &mut Transaction<'_, Sqlite>,
     obra_id: i64,
 ) -> Result<pedemonte_domain::ResumenSaldosObra, ApiError> {
@@ -706,6 +709,19 @@ async fn calcular_saldos_obra_tx(
     .fetch_one(&mut **tx)
     .await?;
 
+    let imputaciones_entrega: i64 = sqlx::query_scalar(
+        "SELECT COALESCE(SUM(i.monto_imputado_cts), 0)
+         FROM imputaciones_aportes i
+         INNER JOIN entregas e ON e.id = i.entrega_id
+         WHERE e.obra_id = ?1
+           AND i.estado = 'ACTIVA'
+           AND i.entrega_id IS NOT NULL
+           AND i.acopio_id IS NULL",
+    )
+    .bind(obra_id)
+    .fetch_one(&mut **tx)
+    .await?;
+
     let directas: i64 = sqlx::query_scalar(
         "SELECT COALESCE(SUM(CAST(ROUND(cantidad_m * precio_apl_con_iva_cts / 1000.0) AS INTEGER)), 0)
          FROM entregas_directas
@@ -715,7 +731,11 @@ async fn calcular_saldos_obra_tx(
     .fetch_one(&mut **tx)
     .await?;
 
-    calcular_saldos_obra(pagos, acopios, directas).map_err(ApiError::from)
+    let comprometido = acopios
+        .checked_add(imputaciones_entrega)
+        .ok_or(DomainError::DesbordamientoAritmetico)?;
+
+    calcular_saldos_obra(pagos, comprometido, directas).map_err(ApiError::from)
 }
 
 pub async fn calcular_saldos_obra_pool(
@@ -740,6 +760,19 @@ pub async fn calcular_saldos_obra_pool(
     .fetch_one(pool)
     .await?;
 
+    let imputaciones_entrega: i64 = sqlx::query_scalar(
+        "SELECT COALESCE(SUM(i.monto_imputado_cts), 0)
+         FROM imputaciones_aportes i
+         INNER JOIN entregas e ON e.id = i.entrega_id
+         WHERE e.obra_id = ?1
+           AND i.estado = 'ACTIVA'
+           AND i.entrega_id IS NOT NULL
+           AND i.acopio_id IS NULL",
+    )
+    .bind(obra_id)
+    .fetch_one(pool)
+    .await?;
+
     let directas: i64 = sqlx::query_scalar(
         "SELECT COALESCE(SUM(CAST(ROUND(cantidad_m * precio_apl_con_iva_cts / 1000.0) AS INTEGER)), 0)
          FROM entregas_directas
@@ -749,17 +782,21 @@ pub async fn calcular_saldos_obra_pool(
     .fetch_one(pool)
     .await?;
 
-    calcular_saldos_obra(pagos, acopios, directas).map_err(ApiError::from)
+    let comprometido = acopios
+        .checked_add(imputaciones_entrega)
+        .ok_or(DomainError::DesbordamientoAritmetico)?;
+
+    calcular_saldos_obra(pagos, comprometido, directas).map_err(ApiError::from)
 }
 
-fn normalizar_opcional(valor: Option<&str>) -> Option<String> {
+pub(crate) fn normalizar_opcional(valor: Option<&str>) -> Option<String> {
     valor
         .map(str::trim)
         .filter(|s| !s.is_empty())
         .map(str::to_owned)
 }
 
-fn normalizar_equipo(equipo: Option<&str>) -> String {
+pub(crate) fn normalizar_equipo(equipo: Option<&str>) -> String {
     equipo
         .map(str::trim)
         .filter(|s| !s.is_empty())

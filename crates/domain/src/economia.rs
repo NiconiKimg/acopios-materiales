@@ -350,6 +350,56 @@ mod tests {
     }
 
     #[test]
+    fn fifo_tres_pagos_consume_primero_segundo_y_parte_del_tercero() {
+        let tramos = vec![
+            TramoAporteFifo {
+                pago_aporte_id: 1,
+                monto_remanente_cts: 5_000_000, // $50.000
+                fecha_precio_aplicado: "2026-04-01".to_owned(),
+                precio_sin_iva_cts: 826_446,
+                precio_con_iva_cts: 1_000_000, // $10.000 -> cubre 5 unidades
+            },
+            TramoAporteFifo {
+                pago_aporte_id: 2,
+                monto_remanente_cts: 3_600_000, // $36.000
+                fecha_precio_aplicado: "2026-05-01".to_owned(),
+                precio_sin_iva_cts: 991_736,
+                precio_con_iva_cts: 1_200_000, // $12.000 -> cubre 3 unidades
+            },
+            TramoAporteFifo {
+                pago_aporte_id: 3,
+                monto_remanente_cts: 9_000_000, // $90.000
+                fecha_precio_aplicado: "2026-06-01".to_owned(),
+                precio_sin_iva_cts: 1_239_669,
+                precio_con_iva_cts: 1_500_000, // $15.000 -> cubre 2 unidades ($30.000) y sobran $60.000
+            },
+        ];
+
+        let res = consumir_aportes_fifo(MilliQty::from_units(10).expect("10 unidades"), &tramos)
+            .expect("FIFO válido");
+        assert_eq!(res.imputaciones.len(), 3);
+
+        assert_eq!(res.imputaciones[0].pago_aporte_id, 1);
+        assert_eq!(res.imputaciones[0].cantidad_cubierta_m, 5_000);
+        assert_eq!(res.imputaciones[0].monto_imputado_cts, 5_000_000);
+        assert_eq!(res.imputaciones[0].nuevo_remanente_cts, 0);
+
+        assert_eq!(res.imputaciones[1].pago_aporte_id, 2);
+        assert_eq!(res.imputaciones[1].cantidad_cubierta_m, 3_000);
+        assert_eq!(res.imputaciones[1].monto_imputado_cts, 3_600_000);
+        assert_eq!(res.imputaciones[1].nuevo_remanente_cts, 0);
+
+        assert_eq!(res.imputaciones[2].pago_aporte_id, 3);
+        assert_eq!(res.imputaciones[2].cantidad_cubierta_m, 2_000);
+        assert_eq!(res.imputaciones[2].monto_imputado_cts, 3_000_000);
+        assert_eq!(res.imputaciones[2].nuevo_remanente_cts, 6_000_000);
+
+        assert_eq!(res.cantidad_cubierta_m, 10_000);
+        assert_eq!(res.cantidad_sin_cubrir_m, 0);
+        assert_eq!(res.monto_total_imputado_cts, 11_600_000);
+    }
+
+    #[test]
     fn fifo_valores_limite_tramo_y_excedente() {
         let tramos = vec![TramoAporteFifo {
             pago_aporte_id: 10,
