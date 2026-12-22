@@ -1,13 +1,15 @@
 use axum::extract::State;
 use axum::http::StatusCode;
-use axum::routing::get;
+use axum::routing::{get, post, put};
 use axum::{Json, Router};
 use serde::{Deserialize, Serialize};
 use sqlx::SqlitePool;
 use tower_http::cors::CorsLayer;
 use tower_http::trace::TraceLayer;
 
+use crate::clientes;
 use crate::db::current_schema_version;
+use crate::obras;
 use crate::{APP_VERSION, MIN_CLIENT_VERSION, SCHEMA_VERSION};
 
 #[derive(Clone)]
@@ -19,6 +21,11 @@ impl AppState {
     #[must_use]
     pub const fn new(pool: SqlitePool) -> Self {
         Self { pool }
+    }
+
+    #[must_use]
+    pub fn pool(&self) -> &SqlitePool {
+        &self.pool
     }
 }
 
@@ -34,6 +41,24 @@ pub fn build_router(state: AppState) -> Router {
     Router::new()
         .route("/health", get(health_handler))
         .route("/version", get(version_handler))
+        .route(
+            "/clientes",
+            get(clientes::listar_clientes).post(clientes::crear_cliente),
+        )
+        .route(
+            "/clientes/{id}",
+            get(clientes::obtener_cliente).put(clientes::actualizar_cliente),
+        )
+        .route("/clientes/{id}/baja", post(clientes::dar_de_baja_cliente))
+        .route(
+            "/clientes/{id}/reactivar",
+            post(clientes::reactivar_cliente),
+        )
+        .route(
+            "/clientes/{id}/obras",
+            get(obras::listar_obras_de_cliente).post(obras::crear_obra),
+        )
+        .route("/obras/{id}", put(obras::actualizar_obra))
         .layer(TraceLayer::new_for_http())
         .layer(CorsLayer::permissive())
         .with_state(state)

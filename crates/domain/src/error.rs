@@ -16,4 +16,19 @@ pub enum DomainError {
 
     #[error("El campo '{0}' es obligatorio")]
     DatoObligatorio(&'static str),
+
+    #[error("Ya existe un cliente registrado con el DNI o CUIT '{0}'")]
+    DniCuitDuplicado(String),
+
+    #[error("No se encontró el cliente con identificador {0}")]
+    ClienteNoEncontrado(i64),
+
+    #[error("El cliente {0} está inactivo y no admite nuevas obras")]
+    ClienteInactivo(i64),
+
+    #[error("No se encontró la obra con identificador {0}")]
+    ObraNoEncontrada(i64),
+
+    #[error("El estado de obra '{0}' no es válido")]
+    EstadoObraInvalido(String),
 }
