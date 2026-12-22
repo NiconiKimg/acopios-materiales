@@ -218,7 +218,10 @@ export function ProductosView() {
             </thead>
             <tbody className="divide-y divide-[#e5e7eb]">
               {listState.data.items.map((prod) => (
-                <tr key={prod.id} className={prod.activo ? "" : "opacity-60"}>
+                <tr
+                  key={prod.id}
+                  className={`transition-colors hover:bg-[#f9fafb] ${prod.activo ? "" : "opacity-60"}`}
+                >
                   <td className="py-2.5 pr-3 font-medium text-[#1f2937]">{prod.codigo}</td>
                   <td className="py-2.5 pr-3 text-[#1f2937]">
                     {prod.descripcion}

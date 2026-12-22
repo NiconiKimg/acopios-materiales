@@ -298,6 +298,7 @@ async fn tc_016_preview_lista_real_si_esta_disponible() {
 
     let bytes = std::fs::read(&path).expect("lectura xlsx");
     let response = app
+        .clone()
         .oneshot(
             Request::builder()
                 .method(Method::POST)
@@ -306,7 +307,7 @@ async fn tc_016_preview_lista_real_si_esta_disponible() {
                     header::CONTENT_TYPE,
                     "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
                 )
-                .body(Body::from(bytes))
+                .body(Body::from(bytes.clone()))
                 .expect("request"),
         )
         .await
@@ -324,6 +325,59 @@ async fn tc_016_preview_lista_real_si_esta_disponible() {
     assert_eq!(preview.resumen.errores, 0);
     assert!(preview.resumen.duplicados > 0);
     assert!(preview.resumen.nuevos > 2000);
+
+    // Primera carga creando todos como separados
+    let items_confirm: Vec<Value> = preview
+        .items
+        .into_iter()
+        .filter_map(|item| {
+            Some(json!({
+                "codigo": item.codigo,
+                "descripcion": item.descripcion,
+                "categoria": item.categoria,
+                "precio_sin_iva_cts": item.precio_sin_iva_cts?,
+                "precio_con_iva_cts": item.precio_con_iva_cts?,
+                "producto_existente_id": null,
+                "resolucion": "CREAR_NUEVO"
+            }))
+        })
+        .collect();
+    let (status, _) = send_json(
+        &app,
+        Method::POST,
+        "/productos/importar/confirmar",
+        Some(json!({ "items": items_confirm })),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+
+    // Segunda preview sobre la misma lista: los 16 códigos compartidos se emparejan solos
+    let response2 = app
+        .oneshot(
+            Request::builder()
+                .method(Method::POST)
+                .uri("/productos/importar/preview")
+                .header(
+                    header::CONTENT_TYPE,
+                    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                )
+                .body(Body::from(bytes))
+                .expect("request 2"),
+        )
+        .await
+        .expect("respuesta 2");
+    assert_eq!(response2.status(), StatusCode::OK);
+    let body2 = response2
+        .into_body()
+        .collect()
+        .await
+        .expect("body 2")
+        .to_bytes();
+    let preview2: VistaPreviaImportacion = parse_json(&body2);
+    assert_eq!(preview2.resumen.duplicados, 0);
+    assert_eq!(preview2.resumen.nuevos, 0);
+    assert_eq!(preview2.resumen.modificados, 0);
+    assert_eq!(preview2.resumen.errores, 0);
 
     pool.close().await;
 }

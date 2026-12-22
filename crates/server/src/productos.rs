@@ -427,6 +427,14 @@ pub async fn previsualizar_importacion_excel(
             .push(prod);
     }
 
+    let mut conteo_codigo_cat: HashMap<(String, String), usize> = HashMap::new();
+    for fila in &planilla.filas {
+        if fila.error.is_none() && !fila.codigo.is_empty() {
+            let key = (fila.codigo.clone(), norm_key(fila.categoria.as_deref()));
+            *conteo_codigo_cat.entry(key).or_insert(0) += 1;
+        }
+    }
+
     let mut codigos_en_planilla: HashSet<String> = HashSet::new();
     let mut items: Vec<ItemPreviewImportacion> = Vec::with_capacity(planilla.filas.len());
     let mut nuevos = 0usize;
@@ -464,9 +472,86 @@ pub async fn previsualizar_importacion_excel(
         let es_comodin = es_precio_comodin(sin_iva, con_iva);
         let coincidencias = por_codigo.get(&fila.codigo);
 
+        let cat_key = norm_key(fila.categoria.as_deref());
+        let desc_key = norm_key(Some(fila.descripcion.as_str()));
+        let unico_en_cat = conteo_codigo_cat
+            .get(&(fila.codigo.clone(), cat_key.clone()))
+            .copied()
+            .unwrap_or(0)
+            == 1;
+
+        let match_exacto = if unico_en_cat {
+            coincidencias.and_then(|list| {
+                let por_cat: Vec<&ProductoRow> = list
+                    .iter()
+                    .copied()
+                    .filter(|p| norm_key(p.categoria.as_deref()) == cat_key)
+                    .collect();
+                if por_cat.len() == 1 {
+                    return por_cat.first().copied();
+                }
+                let por_desc: Vec<&ProductoRow> = list
+                    .iter()
+                    .copied()
+                    .filter(|p| norm_key(Some(p.descripcion.as_str())) == desc_key)
+                    .collect();
+                if por_desc.len() == 1 {
+                    return por_desc.first().copied();
+                }
+                None
+            })
+        } else {
+            None
+        };
+
+        if let Some(existente) = match_exacto {
+            let cambio = existente.precio_sin_iva_cts != sin_iva
+                || existente.precio_con_iva_cts != con_iva
+                || existente.descripcion != fila.descripcion
+                || existente.categoria != fila.categoria;
+            if cambio {
+                modificados += 1;
+                items.push(ItemPreviewImportacion {
+                    fila: fila.fila,
+                    codigo: fila.codigo,
+                    descripcion: fila.descripcion,
+                    categoria: fila.categoria,
+                    precio_sin_iva_cts: Some(sin_iva),
+                    precio_con_iva_cts: Some(con_iva),
+                    precio_anterior_sin_iva_cts: Some(existente.precio_sin_iva_cts),
+                    precio_anterior_con_iva_cts: Some(existente.precio_con_iva_cts),
+                    producto_existente_id: Some(existente.id),
+                    estado: EstadoPreviewImportacion::Modificado,
+                    detalle: None,
+                    es_precio_comodin: es_comodin,
+                });
+            } else {
+                sin_cambios += 1;
+                items.push(ItemPreviewImportacion {
+                    fila: fila.fila,
+                    codigo: fila.codigo,
+                    descripcion: fila.descripcion,
+                    categoria: fila.categoria,
+                    precio_sin_iva_cts: Some(sin_iva),
+                    precio_con_iva_cts: Some(con_iva),
+                    precio_anterior_sin_iva_cts: Some(existente.precio_sin_iva_cts),
+                    precio_anterior_con_iva_cts: Some(existente.precio_con_iva_cts),
+                    producto_existente_id: Some(existente.id),
+                    estado: EstadoPreviewImportacion::SinCambios,
+                    detalle: None,
+                    es_precio_comodin: es_comodin,
+                });
+            }
+            continue;
+        }
+
         if fila.es_duplicado_en_archivo {
             duplicados += 1;
-            let first = coincidencias.and_then(|list| list.first()).copied();
+            let detalle = if unico_en_cat {
+                "Código compartido con otros productos de la planilla (distinta categoría)"
+            } else {
+                "Código y categoría repetidos en la planilla"
+            };
             items.push(ItemPreviewImportacion {
                 fila: fila.fila,
                 codigo: fila.codigo,
@@ -474,11 +559,11 @@ pub async fn previsualizar_importacion_excel(
                 categoria: fila.categoria,
                 precio_sin_iva_cts: Some(sin_iva),
                 precio_con_iva_cts: Some(con_iva),
-                precio_anterior_sin_iva_cts: first.map(|p| p.precio_sin_iva_cts),
-                precio_anterior_con_iva_cts: first.map(|p| p.precio_con_iva_cts),
-                producto_existente_id: first.map(|p| p.id),
+                precio_anterior_sin_iva_cts: None,
+                precio_anterior_con_iva_cts: None,
+                producto_existente_id: None,
                 estado: EstadoPreviewImportacion::Duplicado,
-                detalle: Some("Código repetido dentro de la planilla".to_owned()),
+                detalle: Some(detalle.to_owned()),
                 es_precio_comodin: es_comodin,
             });
             continue;
@@ -713,6 +798,10 @@ pub async fn confirmar_importacion_excel(
         actualizados,
         omitidos,
     }))
+}
+
+fn norm_key(value: Option<&str>) -> String {
+    value.unwrap_or("").trim().to_uppercase()
 }
 
 async fn buscar_producto_por_id(pool: &SqlitePool, id: i64) -> Result<ProductoResponse, ApiError> {

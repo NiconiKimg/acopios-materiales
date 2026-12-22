@@ -1,4 +1,5 @@
-import { type FormEvent, useState } from "react";
+import { type FormEvent, useEffect, useState } from "react";
+import { CloseButton } from "../../components/CloseButton";
 import type { EstadoObra, Obra, ObraPayload } from "../../lib/clientesApi";
 
 interface ObraFormModalProps {
@@ -23,6 +24,16 @@ export function ObraFormModal({
   const [localError, setLocalError] = useState<string | null>(null);
 
   const error = localError ?? serverError;
+
+  useEffect(() => {
+    function handleKey(event: KeyboardEvent) {
+      if (event.key === "Escape" && !busy) {
+        onCancel();
+      }
+    }
+    window.addEventListener("keydown", handleKey);
+    return () => window.removeEventListener("keydown", handleKey);
+  }, [busy, onCancel]);
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -55,9 +66,12 @@ export function ObraFormModal({
         onSubmit={handleSubmit}
         className="w-full max-w-md rounded-lg border border-[#e5e7eb] bg-white p-6"
       >
-        <h2 id="obra-modal-title" className="text-lg font-semibold text-[#1f2937]">
-          {obra ? "Editar obra" : "Nueva obra"}
-        </h2>
+        <div className="flex items-center justify-between gap-4">
+          <h2 id="obra-modal-title" className="text-lg font-semibold text-[#1f2937]">
+            {obra ? "Editar obra" : "Nueva obra"}
+          </h2>
+          <CloseButton onClick={onCancel} disabled={busy} />
+        </div>
 
         <div className="mt-4 space-y-3">
           <div>

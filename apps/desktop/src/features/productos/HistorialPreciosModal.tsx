@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { CloseButton } from "../../components/CloseButton";
 import {
   type EntradaHistorialPrecio,
   type OrigenPrecio,
@@ -23,6 +24,16 @@ export function HistorialPreciosModal({ producto, onClose }: HistorialPreciosMod
   const [entries, setEntries] = useState<EntradaHistorialPrecio[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    function handleKey(event: KeyboardEvent) {
+      if (event.key === "Escape") {
+        onClose();
+      }
+    }
+    window.addEventListener("keydown", handleKey);
+    return () => window.removeEventListener("keydown", handleKey);
+  }, [onClose]);
 
   useEffect(() => {
     let active = true;
@@ -59,13 +70,7 @@ export function HistorialPreciosModal({ producto, onClose }: HistorialPreciosMod
               {producto.codigo} | {producto.descripcion}
             </p>
           </div>
-          <button
-            type="button"
-            onClick={onClose}
-            className="text-xs font-medium text-[#6b7280] hover:text-[#1f2937]"
-          >
-            Cerrar
-          </button>
+          <CloseButton onClick={onClose} />
         </div>
 
         <div className="mt-4 flex-1 overflow-y-auto">
@@ -86,7 +91,7 @@ export function HistorialPreciosModal({ producto, onClose }: HistorialPreciosMod
               </thead>
               <tbody className="divide-y divide-[#e5e7eb]">
                 {entries.map((entry) => (
-                  <tr key={entry.id}>
+                  <tr key={entry.id} className="transition-colors hover:bg-[#f9fafb]">
                     <td className="py-2.5 pr-3 text-[#6b7280] tabular-nums">
                       {entry.vigente_desde.slice(0, 10)}
                     </td>
