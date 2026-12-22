@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import logoBlanco from "./assets/logo-blanco.svg";
+import logoRojo from "./assets/logo-rojo.svg";
+import { ClientesView } from "./features/clientes/ClientesView";
 import {
   CLIENT_VERSION,
   DEFAULT_SERVER_URL,
@@ -8,12 +9,23 @@ import {
   isClientCompatible,
 } from "./lib/api";
 
+type Section = "inicio" | "clientes" | "movimientos" | "entregas" | "productos" | "configuracion";
+
 type ConnectionState =
   | { kind: "checking" }
   | { kind: "connected"; status: ServerStatus; compatible: boolean | null }
   | { kind: "offline"; message: string };
 
+const NAV_ITEMS: ReadonlyArray<{ id: Section; label: string }> = [
+  { id: "inicio", label: "Inicio" },
+  { id: "clientes", label: "Clientes y Obras" },
+  { id: "movimientos", label: "Movimientos" },
+  { id: "entregas", label: "Entregas" },
+  { id: "productos", label: "Productos" },
+];
+
 export function App() {
+  const [section, setSection] = useState<Section>("clientes");
   const [connection, setConnection] = useState<ConnectionState>({ kind: "checking" });
 
   useEffect(() => {
@@ -40,45 +52,73 @@ export function App() {
   }, []);
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#f3f4f6] text-[#1f2937]">
-      <header className="bg-[#c5171a] text-white px-6 py-4 flex items-center justify-between border-b border-[#a81215]">
-        <img src={logoBlanco} alt="Pedemonte Materiales" className="h-9 w-auto" />
-        <span className="text-xs font-medium tracking-wide opacity-90">v{CLIENT_VERSION}</span>
-      </header>
+    <div className="flex h-screen bg-[#f3f4f6] text-[#1f2937]">
+      <aside className="flex w-60 shrink-0 flex-col border-r border-[#e5e7eb] bg-white">
+        <div className="border-b border-[#e5e7eb] px-5 py-4">
+          <img src={logoRojo} alt="Pedemonte Materiales" className="h-8 w-auto" />
+        </div>
 
-      <main className="flex-1 flex items-center justify-center px-6 py-12">
-        <section className="w-full max-w-xl border border-[#e5e7eb] bg-white px-8 py-8">
-          <h1 className="text-2xl font-semibold text-[#1f2937]">Sistema de gestión de acopios</h1>
-          <p className="mt-2 text-sm text-[#6b7280]">
-            Base del cliente de escritorio lista para conectar con el servidor local en{" "}
-            <code className="text-[#1f2937]">{DEFAULT_SERVER_URL}</code>.
-          </p>
+        <nav aria-label="Navegación principal" className="flex-1 space-y-0.5 px-3 py-3">
+          {NAV_ITEMS.map((item) => {
+            const active = section === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => setSection(item.id)}
+                className={`flex w-full items-center rounded-md px-3 py-2 text-left text-sm transition-colors ${
+                  active
+                    ? "bg-[#fef2f2] font-medium text-[#c5171a]"
+                    : "text-[#1f2937] hover:bg-[#f9fafb]"
+                }`}
+              >
+                {item.label}
+              </button>
+            );
+          })}
+        </nav>
 
-          <div className="mt-6 pt-5 border-t border-[#e5e7eb] text-sm">
-            {connection.kind === "checking" && (
-              <p className="text-[#6b7280]">Verificando conexión con el servidor...</p>
-            )}
+        <div className="border-t border-[#e5e7eb] px-3 py-3">
+          <button
+            type="button"
+            onClick={() => setSection("configuracion")}
+            className={`flex w-full items-center rounded-md px-3 py-2 text-left text-sm transition-colors ${
+              section === "configuracion"
+                ? "bg-[#fef2f2] font-medium text-[#c5171a]"
+                : "text-[#1f2937] hover:bg-[#f9fafb]"
+            }`}
+          >
+            Configuración
+          </button>
 
+          <div className="mt-2 px-3 text-xs text-[#6b7280]">
+            {connection.kind === "checking" && <p>Verificando conexión...</p>}
             {connection.kind === "connected" && (
-              <div className="space-y-1">
-                <p className="font-medium text-[#1f2937]">
-                  Servidor conectado (v{connection.status.app_version}, esquema{" "}
-                  {connection.status.schema_version})
-                </p>
-                {connection.compatible === false && (
-                  <p className="text-[#c5171a] font-medium">
-                    Esta versión del cliente es anterior a la mínima requerida (v
-                    {connection.status.min_client_version}).
-                  </p>
-                )}
-              </div>
+              <p>
+                Servidor v{connection.status.app_version} (esquema{" "}
+                {connection.status.schema_version})
+              </p>
             )}
-
-            {connection.kind === "offline" && (
-              <p className="text-[#6b7280]">{connection.message}.</p>
+            {connection.kind === "connected" && connection.compatible === false && (
+              <p className="mt-1 font-medium text-[#c5171a]">
+                Cliente anterior a la versión mínima (v{connection.status.min_client_version}).
+              </p>
             )}
+            {connection.kind === "offline" && <p>{connection.message}</p>}
           </div>
-        </section>
+        </div>
+      </aside>
+
+      <main className="min-w-0 flex-1 overflow-hidden">
+        {section === "clientes" ? (
+          <ClientesView />
+        ) : (
+          <div className="flex h-full items-center justify-center bg-white px-8 text-center">
+            <p className="text-sm text-[#6b7280]">
+              Esta sección se incorporará en los próximos hitos.
+            </p>
+          </div>
+        )}
       </main>
     </div>
   );
