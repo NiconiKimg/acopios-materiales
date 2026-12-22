@@ -23,7 +23,6 @@ export function ClienteFormModal({
   const [apellido, setApellido] = useState(cliente?.apellido ?? "");
   const [dniCuit, setDniCuit] = useState(cliente?.dni_cuit ?? "");
   const [telefono, setTelefono] = useState(cliente?.telefono ?? "");
-  const [apodo, setApodo] = useState(cliente?.apodo ?? "");
   const [observaciones, setObservaciones] = useState(cliente?.observaciones ?? "");
   const [localError, setLocalError] = useState<string | null>(null);
 
@@ -57,7 +56,6 @@ export function ClienteFormModal({
       es_persona_juridica: esPersonaJuridica,
       dni_cuit: dniCuit.trim(),
       telefono: telefono.trim(),
-      apodo: apodo.trim().length > 0 ? apodo.trim() : null,
       observaciones: observaciones.trim().length > 0 ? observaciones.trim() : null,
     });
   }
@@ -155,19 +153,6 @@ export function ClienteFormModal({
               type="text"
               value={telefono}
               onChange={(e) => setTelefono(e.target.value)}
-              className="mt-1 w-full rounded-md border border-[#e5e7eb] bg-[#f9fafb] px-3 py-2 text-sm text-[#1f2937] focus:border-[#c5171a] focus:outline-none"
-            />
-          </div>
-
-          <div className="sm:col-span-2">
-            <label htmlFor="cli-apodo" className="block text-xs font-medium text-[#6b7280]">
-              Apodo (opcional)
-            </label>
-            <input
-              id="cli-apodo"
-              type="text"
-              value={apodo}
-              onChange={(e) => setApodo(e.target.value)}
               className="mt-1 w-full rounded-md border border-[#e5e7eb] bg-[#f9fafb] px-3 py-2 text-sm text-[#1f2937] focus:border-[#c5171a] focus:outline-none"
             />
           </div>

@@ -19,7 +19,6 @@ const clienteBase = {
   apellido: "Gómez",
   dni_cuit: "30111222",
   telefono: "3415551111",
-  apodo: null,
   observaciones: null,
   activo: true,
   cantidad_obras: 1,
@@ -82,7 +81,6 @@ describe("parsers de clientes y obras", () => {
       es_persona_juridica: false,
       dni_cuit: "30111222",
       telefono: "3415551111",
-      apodo: null,
       observaciones: null,
     });
 

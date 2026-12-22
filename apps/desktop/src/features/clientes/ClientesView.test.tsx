@@ -12,7 +12,6 @@ const clienteConObra = {
   apellido: "Funes",
   dni_cuit: "27222222",
   telefono: "3415002222",
-  apodo: null,
   observaciones: null,
   activo: true,
   cantidad_obras: 1,
