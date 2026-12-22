@@ -333,7 +333,7 @@ export function ImportarExcelModal({ onComplete, onCancel }: ImportarExcelModalP
         className="fixed inset-0 z-50 m-0 flex h-full w-full max-w-none items-center justify-center border-0 bg-black/30 px-4"
       >
         <div
-          className={`flex w-full max-w-5xl flex-col rounded-lg border border-[#e5e7eb] bg-white p-6 ${
+          className={`flex w-full max-w-5xl flex-col rounded-lg border border-[#e5e7eb] bg-white px-8 py-6 ${
             preview === null ? "max-h-[88vh]" : "h-[88vh]"
           }`}
         >
@@ -481,20 +481,20 @@ export function ImportarExcelModal({ onComplete, onCancel }: ImportarExcelModalP
                                   key={`dup-${item.fila}`}
                                   className="transition-colors hover:bg-[#eceef1]"
                                 >
-                                  <td className="w-16 py-1.5 pr-2 tabular-nums text-[#6b7280]">
+                                  <td className="w-20 py-1.5 px-3 tabular-nums text-[#6b7280]">
                                     Fila {item.fila}
                                   </td>
-                                  <td className="w-36 py-1.5 pr-2 text-[#6b7280]">
+                                  <td className="w-40 py-1.5 px-3 text-[#6b7280]">
                                     {item.categoria ?? "Sin categoría"}
                                   </td>
-                                  <td className="py-1.5 pr-2 text-[#1f2937]">{item.descripcion}</td>
-                                  <td className="w-24 py-1.5 pr-2 text-right tabular-nums text-[#6b7280]">
+                                  <td className="py-1.5 px-3 text-[#1f2937]">{item.descripcion}</td>
+                                  <td className="w-28 py-1.5 px-3 text-right tabular-nums text-[#6b7280]">
                                     {renderPrecio(item, "sin")}
                                   </td>
-                                  <td className="w-24 py-1.5 pr-2 text-right font-medium tabular-nums text-[#1f2937]">
+                                  <td className="w-28 py-1.5 px-3 text-right font-medium tabular-nums text-[#1f2937]">
                                     {renderPrecio(item, "con")}
                                   </td>
-                                  <td className="w-44 py-1.5 text-right">
+                                  <td className="w-48 py-1.5 pl-3 text-right">
                                     <select
                                       aria-label={`Resolución fila ${item.fila}`}
                                       value={resoluciones[item.fila] ?? ""}
@@ -543,11 +543,11 @@ export function ImportarExcelModal({ onComplete, onCancel }: ImportarExcelModalP
                     <table className="mt-2 w-full text-left text-xs">
                       <thead className="border-b border-[#e5e7eb] text-[#6b7280]">
                         <tr>
-                          <th className="py-1.5 pr-2 font-medium">Estado</th>
-                          <th className="py-1.5 pr-2 font-medium">Código</th>
-                          <th className="py-1.5 pr-2 font-medium">Descripción</th>
-                          <th className="py-1.5 pr-2 text-right font-medium">s/IVA</th>
-                          <th className="py-1.5 text-right font-medium">c/IVA</th>
+                          <th className="py-2 px-3 font-medium">Estado</th>
+                          <th className="py-2 px-3 font-medium">Código</th>
+                          <th className="py-2 px-3 font-medium">Descripción</th>
+                          <th className="py-2 px-3 text-right font-medium">s/IVA</th>
+                          <th className="py-2 px-3 text-right font-medium">c/IVA</th>
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-[#e5e7eb]">
@@ -641,7 +641,7 @@ export function ImportarExcelModal({ onComplete, onCancel }: ImportarExcelModalP
                               : "hover:bg-[#eceef1]";
                           return (
                             <tr key={`row-${item.fila}`} className={`transition-colors ${rowBg}`}>
-                              <td className="py-1.5 pr-2 font-medium whitespace-nowrap">
+                              <td className="py-2 px-3 font-medium whitespace-nowrap">
                                 <span
                                   className={
                                     item.estado === "ERROR"
@@ -656,8 +656,8 @@ export function ImportarExcelModal({ onComplete, onCancel }: ImportarExcelModalP
                                   {ESTADO_LABEL[item.estado]}
                                 </span>
                               </td>
-                              <td className="py-1.5 pr-2 text-[#1f2937]">{item.codigo}</td>
-                              <td className="py-1.5 pr-2 text-[#1f2937]">
+                              <td className="py-2 px-3 text-[#1f2937]">{item.codigo}</td>
+                              <td className="py-2 px-3 text-[#1f2937]">
                                 {item.descripcion}
                                 {item.detalle !== null && (
                                   <span
@@ -669,10 +669,10 @@ export function ImportarExcelModal({ onComplete, onCancel }: ImportarExcelModalP
                                   </span>
                                 )}
                               </td>
-                              <td className="py-1.5 pr-2 text-right tabular-nums text-[#6b7280]">
+                              <td className="py-2 px-3 text-right tabular-nums text-[#6b7280]">
                                 {renderPrecio(item, "sin")}
                               </td>
-                              <td className="py-1.5 text-right tabular-nums whitespace-nowrap">
+                              <td className="py-2 px-3 text-right tabular-nums whitespace-nowrap">
                                 {item.estado === "MODIFICADO" &&
                                   item.precio_anterior_con_iva_cts !== null && (
                                     <span className="mr-2 text-[#6b7280] line-through">

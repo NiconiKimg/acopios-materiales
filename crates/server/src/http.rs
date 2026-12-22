@@ -9,6 +9,7 @@ use tower_http::trace::TraceLayer;
 
 use crate::clientes;
 use crate::db::current_schema_version;
+use crate::economia;
 use crate::obras;
 use crate::productos;
 use crate::{APP_VERSION, MIN_CLIENT_VERSION, SCHEMA_VERSION};
@@ -69,6 +70,9 @@ pub fn build_router(state: AppState) -> Router {
             get(obras::listar_obras_de_cliente).post(obras::crear_obra),
         )
         .route("/obras/{id}", put(obras::actualizar_obra))
+        .route("/obras/{id}/resumen", get(economia::obtener_resumen_obra))
+        .route("/obras/{id}/pagos", post(economia::registrar_pago))
+        .route("/obras/{id}/acopios", post(economia::registrar_acopio))
         .route(
             "/productos",
             get(productos::listar_productos).post(productos::crear_producto),
