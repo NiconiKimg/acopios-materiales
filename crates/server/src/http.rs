@@ -8,8 +8,10 @@ use tower_http::cors::CorsLayer;
 use tower_http::trace::TraceLayer;
 
 use crate::clientes;
+use crate::configuracion;
 use crate::correcciones;
 use crate::db::current_schema_version;
+use crate::documentos;
 use crate::economia;
 use crate::entregas;
 use crate::obras;
@@ -73,6 +75,11 @@ pub fn build_router(state: AppState) -> Router {
         )
         .route("/obras/{id}", put(obras::actualizar_obra))
         .route("/obras/{id}/resumen", get(economia::obtener_resumen_obra))
+        .route("/obras/{id}/resumen/pdf", get(documentos::pdf_resumen_obra))
+        .route(
+            "/clientes/{id}/exportar-excel",
+            get(documentos::exportar_excel_cliente),
+        )
         .route("/obras/{id}/pagos", post(economia::registrar_pago))
         .route("/obras/{id}/acopios", post(economia::registrar_acopio))
         .route("/obras/{id}/entregas", post(entregas::registrar_entrega))
@@ -81,7 +88,9 @@ pub fn build_router(state: AppState) -> Router {
             post(correcciones::registrar_ajuste_manual),
         )
         .route("/pagos/{id}", put(correcciones::editar_pago))
+        .route("/pagos/{id}/pdf", get(documentos::pdf_pago))
         .route("/acopios/{id}", put(correcciones::editar_acopio))
+        .route("/acopios/{id}/pdf", get(documentos::pdf_acopio))
         .route(
             "/acopios/{id}/devolucion",
             post(correcciones::registrar_devolucion_acopio),
@@ -94,6 +103,11 @@ pub fn build_router(state: AppState) -> Router {
         .route(
             "/entregas/{id}",
             get(entregas::obtener_entrega).put(correcciones::editar_entrega),
+        )
+        .route("/entregas/{id}/pdf", get(documentos::pdf_entrega))
+        .route(
+            "/configuracion",
+            get(configuracion::obtener_configuracion).put(configuracion::actualizar_configuracion),
         )
         .route(
             "/operaciones/{entidad}/{id}/anular",
