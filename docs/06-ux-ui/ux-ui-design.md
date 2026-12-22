@@ -30,7 +30,7 @@ Lineamientos de experiencia de usuario, navegación, flujos, microinteracciones,
 
 ## Navegación principal
 
-Barra lateral izquierda fija (`240px` a `256px`) con logotipo SVG optimizado arriba y **6 secciones claras** (más **Configuración** al pie):
+Barra lateral izquierda fija (`240px` a `256px`) con logotipo SVG optimizado arriba y **6 secciones claras** (más **Configuración** al pie). La barra de título nativa de Windows utiliza tema oscuro con título **"Pedemonte Materiales"** en blanco e ícono del isologo blanco sobre fondo PNG transparente:
 
 | Sección | Propósito principal | `CUU` principales |
 | :--- | :--- | :--- |
@@ -81,7 +81,7 @@ El movimiento se utiliza con moderación para dar continuidad espacial, confirma
 
 ## Menú contextual (clic derecho)
 
-El clic derecho ofrece un **atajo rápido de productividad** con estructura **híbrida**: un bloque superior que cambia según el elemento bajo el cursor y un bloque inferior fijo breve. Nunca reemplaza los botones visibles: toda acción del menú contextual también existe por clic normal.
+El clic derecho funciona en **toda la aplicación** como **atajo rápido de productividad** con estructura **híbrida**: sobre una fila o elemento específico muestra un bloque superior contextual más el bloque general inferior; en cualquier zona vacía o general muestra siempre el bloque general de la página (respetando el menú nativo dentro de campos editables `input`/`textarea`). Nunca reemplaza los botones visibles: toda acción del menú contextual también existe por clic normal.
 
 | Contexto bajo el cursor | Acciones contextuales (bloque superior) |
 | :--- | :--- |
@@ -93,9 +93,16 @@ El clic derecho ofrece un **atajo rápido de productividad** con estructura **h�
 | **Fila de Producto** | Ver historial de precios, Editar producto, Copiar código / precio c/IVA, Activar o Desactivar |
 | **Zona vacía / general** | *(Solo bloque fijo inferior)* |
 
-**Bloque fijo inferior (compacto):**
-- Actualizar datos de la vista.
-- Acceso rápido a **Nuevo cliente** / **Registrar acopio** / **Registrar entrega** (según contexto).
+**Bloque fijo inferior (general en toda la aplicación):**
+- Actualizar vista.
+- Navegación directa a Inicio, Clientes y Obras, Movimientos, Entregas, Productos y Configuración.
+
+**Atajos de teclado globales (consultables en Configuración):**
+- `Alt + 1` a `Alt + 6`: cambiar entre las secciones principales y Configuración.
+- `Ctrl + K`: enfocar el buscador de la vista actual.
+- `Ctrl + R`: actualizar los datos de la vista actual.
+- `Esc`: cerrar diálogos, menús contextuales o saltear la animación inicial.
+- `Flechas / Enter`: recorrer y confirmar opciones en el menú contextual.
 
 **Comportamiento:** navegación completa por teclado (flechas, `Enter`, `Esc`), cierre inmediato al hacer clic fuera y ocultamiento automático de acciones no aplicables al estado del elemento (por ejemplo, en una entrega ya anulada no aparece "Anular" sino "Ver trazabilidad").
 

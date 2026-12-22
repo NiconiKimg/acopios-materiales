@@ -1,4 +1,8 @@
 import { useCallback, useEffect, useState } from "react";
+import { useContextMenu } from "../../components/ContextMenu";
+import { useToast } from "../../components/ToastProvider";
+import { copyToClipboard } from "../../lib/formatters";
+import { useDebouncedValue } from "../../lib/useDebouncedValue";
 import {
   type Producto,
   type ProductoPayload,
@@ -42,7 +46,10 @@ function formatUltimaActualizacion(iso: string): string {
 }
 
 export function ProductosView() {
+  const { notify } = useToast();
+  const { openMenu } = useContextMenu();
   const [query, setQuery] = useState("");
+  const debouncedQuery = useDebouncedValue(query, 200);
   const [categoria, setCategoria] = useState("");
   const [categorias, setCategorias] = useState<string[]>([]);
   const [incluirInactivos, setIncluirInactivos] = useState(false);
@@ -51,12 +58,11 @@ export function ProductosView() {
   const [modal, setModal] = useState<ModalState>({ kind: "none" });
   const [busy, setBusy] = useState(false);
   const [modalError, setModalError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
 
   const cargarProductos = useCallback(async () => {
     setListState({ kind: "loading" });
     const res = await listarProductos({
-      q: query,
+      q: debouncedQuery,
       categoria,
       incluirInactivos,
       page,
@@ -67,7 +73,7 @@ export function ProductosView() {
     } else {
       setListState({ kind: "error", message: res.error });
     }
-  }, [query, categoria, incluirInactivos, page]);
+  }, [debouncedQuery, categoria, incluirInactivos, page]);
 
   const cargarCategorias = useCallback(async () => {
     const res = await listarCategorias();
@@ -100,7 +106,7 @@ export function ProductosView() {
 
     const isEdit = modal.kind === "editar";
     setModal({ kind: "none" });
-    setNotice(isEdit ? "Producto actualizado." : "Producto registrado correctamente.");
+    notify(isEdit ? "Producto actualizado." : "Producto registrado correctamente.", "success");
     await cargarProductos();
     await cargarCategorias();
   }
@@ -143,19 +149,6 @@ export function ProductosView() {
           </button>
         </div>
       </header>
-
-      {notice !== null && (
-        <div className="flex items-center justify-between border-b border-[#e5e7eb] bg-[#f9fafb] px-6 py-2 text-sm text-[#1f2937]">
-          <span>{notice}</span>
-          <button
-            type="button"
-            onClick={() => setNotice(null)}
-            className="text-xs font-medium text-[#6b7280] hover:text-[#1f2937]"
-          >
-            Cerrar
-          </button>
-        </div>
-      )}
 
       <div className="flex flex-wrap items-center gap-3 border-b border-[#e5e7eb] px-6 py-3">
         <input
@@ -240,6 +233,39 @@ export function ProductosView() {
               {listState.data.items.map((prod) => (
                 <tr
                   key={prod.id}
+                  onContextMenu={(e) =>
+                    openMenu(e, [
+                      {
+                        id: "historial",
+                        label: "Ver historial de precios",
+                        onSelect: () => setModal({ kind: "historial", producto: prod }),
+                      },
+                      {
+                        id: "editar",
+                        label: "Editar producto",
+                        onSelect: () => {
+                          setModalError(null);
+                          setModal({ kind: "editar", producto: prod });
+                        },
+                      },
+                      {
+                        id: "copiar-codigo",
+                        label: "Copiar código",
+                        onSelect: () => {
+                          void copyToClipboard(prod.codigo);
+                          notify("Código copiado.", "info");
+                        },
+                      },
+                      {
+                        id: "copiar-precio",
+                        label: "Copiar precio c/IVA",
+                        onSelect: () => {
+                          void copyToClipboard(formatMonedaArs(prod.precio_con_iva_cts));
+                          notify("Precio c/IVA copiado.", "info");
+                        },
+                      },
+                    ])
+                  }
                   className={`transition-colors hover:bg-[#eceef1] ${prod.activo ? "" : "opacity-60"}`}
                 >
                   <td className="py-2.5 pr-3 font-medium text-[#1f2937]">{prod.codigo}</td>
@@ -344,8 +370,9 @@ export function ProductosView() {
         <ImportarExcelModal
           onComplete={(resultado) => {
             setModal({ kind: "none" });
-            setNotice(
+            notify(
               `Importación finalizada: ${resultado.creados} creados, ${resultado.actualizados} actualizados, ${resultado.omitidos} omitidos.`,
+              "success",
             );
             void cargarProductos();
             void cargarCategorias();
