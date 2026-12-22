@@ -1,0 +1,145 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Etiqueta de version a publicar (por ejemplo v0.1.0)
+        required: true
+        type: string
+      draft:
+        description: Crear el release como borrador
+        required: false
+        default: true
+        type: boolean
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    name: release-windows
+    runs-on: windows-latest
+    env:
+      TARGET_TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
+      IS_DRAFT: ${{ github.event_name == 'workflow_dispatch' && inputs.draft || false }}
+    steps:
+      - name: Checkout del repositorio
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.sha }}
+          fetch-depth: 0
+
+      - name: Verificar coincidencia de version
+        shell: pwsh
+        run: |
+          $tag = $env:TARGET_TAG
+          if (-not ($tag -match '^v\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$')) {
+            throw "La etiqueta '$tag' no sigue el formato SemVer vX.Y.Z"
+          }
+          $expectedVersion = $tag.Substring(1)
+
+          $cargoContent = Get-Content -Raw Cargo.toml
+          if ($cargoContent -notmatch '(?m)^version\s*=\s*"([^"]+)"') {
+            throw "No se encontro version en Cargo.toml"
+          }
+          $cargoVersion = $Matches[1]
+
+          $tauriConfig = Get-Content -Raw apps/desktop/src-tauri/tauri.conf.json | ConvertFrom-Json
+          $tauriVersion = $tauriConfig.version
+
+          if ($cargoVersion -ne $expectedVersion) {
+            throw "Version en Cargo.toml ($cargoVersion) no coincide con tag ($expectedVersion)"
+          }
+          if ($tauriVersion -ne $expectedVersion) {
+            throw "Version en tauri.conf.json ($tauriVersion) no coincide con tag ($expectedVersion)"
+          }
+          Write-Host "Version verificada: $expectedVersion"
+
+      - name: Instalar pnpm
+        uses: pnpm/action-setup@v6
+        with:
+          version: 10
+
+      - name: Configurar Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: apps/desktop/pnpm-lock.yaml
+
+      - name: Configurar toolchain de Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy, rustfmt
+
+      - name: Configurar cache de Cargo
+        uses: Swatinem/rust-cache@v2
+
+      - name: Instalar dependencias de frontend
+        working-directory: apps/desktop
+        run: pnpm install --frozen-lockfile
+
+      - name: Ejecutar pruebas previas al empaquetado
+        shell: pwsh
+        run: |
+          pnpm --dir apps/desktop run format:check
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          pnpm --dir apps/desktop run lint
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          pnpm --dir apps/desktop run typecheck
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          pnpm --dir apps/desktop run test
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          pnpm --dir apps/desktop run build
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          cargo test --workspace
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Compilar y empaquetar pedemonte-server
+        shell: pwsh
+        run: |
+          cargo build --release -p pedemonte-server
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $stageDir = "target/release/pedemonte-server-windows-x64"
+          Remove-Item -Recurse -Force $stageDir -ErrorAction SilentlyContinue
+          New-Item -ItemType Directory -Force -Path $stageDir | Out-Null
+          Copy-Item target/release/pedemonte-server.exe $stageDir/
+          @(
+            "Pedemonte Materiales - Servidor local"
+            "Version: $env:TARGET_TAG"
+            ""
+            "Ejecutar pedemonte-server.exe en la PC Principal."
+            "Variables opcionales:"
+            "  PEDEMONTE_DB_PATH=pedemonte.db"
+            "  PEDEMONTE_BIND_ADDR=0.0.0.0:3030"
+          ) | Set-Content -Path "$stageDir/README.txt" -Encoding UTF8
+          $zipPath = "target/release/pedemonte-server-windows-x64.zip"
+          Remove-Item -Force $zipPath -ErrorAction SilentlyContinue
+          Compress-Archive -Path "$stageDir/*" -DestinationPath $zipPath
+
+      - name: Compilar y publicar cliente Tauri v2
+        uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        with:
+          projectPath: apps/desktop
+          tagName: ${{ env.TARGET_TAG }}
+          releaseName: Pedemonte Materiales v__VERSION__
+          releaseDraft: ${{ env.IS_DRAFT == 'true' }}
+          releaseCommitish: main
+          prerelease: ${{ contains(env.TARGET_TAG, '-') }}
+          generateReleaseNotes: true
+          updaterJsonPreferNsis: true
+
+      - name: Adjuntar artefacto del servidor al release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        shell: pwsh
+        run: |
+          gh release upload $env:TARGET_TAG target/release/pedemonte-server-windows-x64.zip --clobber

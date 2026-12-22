@@ -1,0 +1,208 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  repo-checks:
+    name: repo-checks
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout del repositorio
+        uses: actions/checkout@v7
+
+      - name: Validar sintaxis YAML de workflows y configuracion
+        run: |
+          python3 - <<'PY'
+          import pathlib
+          import sys
+
+          try:
+              import yaml
+          except ImportError:
+              import subprocess
+              subprocess.check_call([sys.executable, "-m", "pip", "install", "--quiet", "pyyaml"])
+              import yaml
+
+          files = sorted(pathlib.Path(".github").rglob("*.yml")) + sorted(
+              pathlib.Path(".github").rglob("*.yaml")
+          )
+          if not files:
+              print("No se encontraron archivos YAML en .github/")
+              sys.exit(1)
+
+          for path in files:
+              with path.open("r", encoding="utf-8") as handle:
+                  yaml.safe_load(handle)
+              print(f"OK YAML: {path}")
+          PY
+
+      - name: Validar enlaces relativos en docs
+        run: |
+          python3 - <<'PY'
+          import pathlib
+          import re
+          import sys
+
+          docs_root = pathlib.Path("docs")
+          if not docs_root.exists():
+              print("No existe docs/, se omite validacion de enlaces.")
+              sys.exit(0)
+
+          link_re = re.compile(r"\[[^\]]*\]\(([^)]+)\)")
+          broken = []
+
+          for md_file in sorted(docs_root.rglob("*.md")):
+              text = md_file.read_text(encoding="utf-8")
+              # Ignorar bloques cercados de codigo
+              text = re.sub(r"```.*?```", "", text, flags=re.DOTALL)
+              # Ignorar codigo en linea
+              text = re.sub(r"`[^`]*`", "", text)
+
+              for raw_target in link_re.findall(text):
+                  target = raw_target.strip().split()[0]
+                  if (
+                      target.startswith("http://")
+                      or target.startswith("https://")
+                      or target.startswith("mailto:")
+                      or target.startswith("#")
+                  ):
+                      continue
+                  rel_path = target.split("#", 1)[0]
+                  if not rel_path:
+                      continue
+                  resolved = (md_file.parent / rel_path).resolve()
+                  if not resolved.exists():
+                      broken.append(f"{md_file}: {target} -> no existe")
+
+          if broken:
+              print("Enlaces relativos rotos encontrados:")
+              for item in broken:
+                  print(f"  - {item}")
+              sys.exit(1)
+
+          print("OK enlaces relativos en docs/")
+          PY
+
+  frontend:
+    name: frontend
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/desktop
+    steps:
+      - name: Checkout del repositorio
+        uses: actions/checkout@v7
+
+      - name: Detectar si el frontend esta inicializado
+        id: detect
+        working-directory: .
+        run: |
+          if [ -f "apps/desktop/package.json" ]; then
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "exists=false" >> "$GITHUB_OUTPUT"
+            echo "Frontend aun no inicializado en apps/desktop; se omite el job en verde."
+          fi
+
+      - name: Instalar pnpm
+        if: steps.detect.outputs.exists == 'true'
+        uses: pnpm/action-setup@v6
+        with:
+          version: 10
+
+      - name: Configurar Node.js
+        if: steps.detect.outputs.exists == 'true'
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: apps/desktop/pnpm-lock.yaml
+
+      - name: Instalar dependencias
+        if: steps.detect.outputs.exists == 'true'
+        run: pnpm install --frozen-lockfile
+
+      - name: Verificar formato (Biome)
+        if: steps.detect.outputs.exists == 'true'
+        run: pnpm run format:check
+
+      - name: Ejecutar linter (Biome)
+        if: steps.detect.outputs.exists == 'true'
+        run: pnpm run lint
+
+      - name: Verificar tipos (TypeScript)
+        if: steps.detect.outputs.exists == 'true'
+        run: pnpm run typecheck
+
+      - name: Ejecutar pruebas unitarias (Vitest)
+        if: steps.detect.outputs.exists == 'true'
+        run: pnpm run test
+
+      - name: Compilar frontend (Vite)
+        if: steps.detect.outputs.exists == 'true'
+        run: pnpm run build
+
+  rust:
+    name: rust
+    runs-on: windows-latest
+    steps:
+      - name: Checkout del repositorio
+        uses: actions/checkout@v7
+
+      - name: Detectar si el workspace Rust esta inicializado
+        id: detect
+        shell: pwsh
+        run: |
+          if (Test-Path "Cargo.toml") {
+            "exists=true" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          } else {
+            "exists=false" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+            Write-Host "Workspace Rust aun no inicializado en Cargo.toml; se omite el job en verde."
+          }
+
+      - name: Configurar toolchain de Rust
+        if: steps.detect.outputs.exists == 'true'
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy, rustfmt
+
+      - name: Configurar cache de Cargo
+        if: steps.detect.outputs.exists == 'true'
+        uses: Swatinem/rust-cache@v2
+
+      - name: Asegurar carpeta dist para Tauri
+        if: steps.detect.outputs.exists == 'true'
+        shell: pwsh
+        run: New-Item -ItemType Directory -Force -Path apps/desktop/dist | Out-Null
+
+      - name: Verificar formato (rustfmt)
+        if: steps.detect.outputs.exists == 'true'
+        run: cargo fmt --all -- --check
+
+      - name: Ejecutar analisis estatico (clippy)
+        if: steps.detect.outputs.exists == 'true'
+        run: cargo clippy --workspace --all-targets -- -D warnings
+
+      - name: Ejecutar pruebas (cargo test)
+        if: steps.detect.outputs.exists == 'true'
+        run: cargo test --workspace
+
+      - name: Verificar documentacion (rustdoc)
+        if: steps.detect.outputs.exists == 'true'
+        env:
+          RUSTDOCFLAGS: -D warnings
+        run: cargo doc --workspace --no-deps
