@@ -8,6 +8,7 @@ use tower_http::cors::CorsLayer;
 use tower_http::trace::TraceLayer;
 
 use crate::clientes;
+use crate::correcciones;
 use crate::db::current_schema_version;
 use crate::economia;
 use crate::entregas;
@@ -75,8 +76,34 @@ pub fn build_router(state: AppState) -> Router {
         .route("/obras/{id}/pagos", post(economia::registrar_pago))
         .route("/obras/{id}/acopios", post(economia::registrar_acopio))
         .route("/obras/{id}/entregas", post(entregas::registrar_entrega))
+        .route(
+            "/obras/{id}/ajustes",
+            post(correcciones::registrar_ajuste_manual),
+        )
+        .route("/pagos/{id}", put(correcciones::editar_pago))
+        .route("/acopios/{id}", put(correcciones::editar_acopio))
+        .route(
+            "/acopios/{id}/devolucion",
+            post(correcciones::registrar_devolucion_acopio),
+        )
+        .route(
+            "/acopios/{id}/cambio",
+            post(correcciones::registrar_cambio_acopio),
+        )
         .route("/entregas", get(entregas::listar_entregas))
-        .route("/entregas/{id}", get(entregas::obtener_entrega))
+        .route(
+            "/entregas/{id}",
+            get(entregas::obtener_entrega).put(correcciones::editar_entrega),
+        )
+        .route(
+            "/operaciones/{entidad}/{id}/anular",
+            post(correcciones::anular_operacion),
+        )
+        .route(
+            "/operaciones/{entidad}/{id}/revertir",
+            post(correcciones::revertir_operacion),
+        )
+        .route("/correcciones", get(correcciones::listar_correcciones))
         .route("/movimientos", get(entregas::listar_movimientos))
         .route(
             "/productos",

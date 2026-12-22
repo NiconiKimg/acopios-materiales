@@ -731,11 +731,41 @@ pub(crate) async fn calcular_saldos_obra_tx(
     .fetch_one(&mut **tx)
     .await?;
 
+    let ajustes_acopios: i64 = sqlx::query_scalar(
+        "SELECT COALESCE(SUM(monto_cts), 0)
+         FROM movimientos
+         WHERE obra_id = ?1
+           AND tipo = 'AJUSTE'
+           AND ref_entidad = 'obras'
+           AND estado = 'ACTIVO'",
+    )
+    .bind(obra_id)
+    .fetch_one(&mut **tx)
+    .await?;
+
+    let ajustes_directas: i64 = sqlx::query_scalar(
+        "SELECT COALESCE(SUM(monto_cts), 0)
+         FROM movimientos
+         WHERE obra_id = ?1
+           AND tipo = 'AJUSTE'
+           AND ref_entidad = 'entregas_directas'
+           AND estado = 'ACTIVO'",
+    )
+    .bind(obra_id)
+    .fetch_one(&mut **tx)
+    .await?;
+
+    let pagos_ajustados = pagos
+        .checked_add(ajustes_acopios)
+        .ok_or(DomainError::DesbordamientoAritmetico)?;
     let comprometido = acopios
         .checked_add(imputaciones_entrega)
         .ok_or(DomainError::DesbordamientoAritmetico)?;
+    let directas_ajustadas = directas
+        .checked_add(ajustes_directas)
+        .ok_or(DomainError::DesbordamientoAritmetico)?;
 
-    calcular_saldos_obra(pagos, comprometido, directas).map_err(ApiError::from)
+    calcular_saldos_obra(pagos_ajustados, comprometido, directas_ajustadas).map_err(ApiError::from)
 }
 
 pub async fn calcular_saldos_obra_pool(
@@ -782,11 +812,41 @@ pub async fn calcular_saldos_obra_pool(
     .fetch_one(pool)
     .await?;
 
+    let ajustes_acopios: i64 = sqlx::query_scalar(
+        "SELECT COALESCE(SUM(monto_cts), 0)
+         FROM movimientos
+         WHERE obra_id = ?1
+           AND tipo = 'AJUSTE'
+           AND ref_entidad = 'obras'
+           AND estado = 'ACTIVO'",
+    )
+    .bind(obra_id)
+    .fetch_one(pool)
+    .await?;
+
+    let ajustes_directas: i64 = sqlx::query_scalar(
+        "SELECT COALESCE(SUM(monto_cts), 0)
+         FROM movimientos
+         WHERE obra_id = ?1
+           AND tipo = 'AJUSTE'
+           AND ref_entidad = 'entregas_directas'
+           AND estado = 'ACTIVO'",
+    )
+    .bind(obra_id)
+    .fetch_one(pool)
+    .await?;
+
+    let pagos_ajustados = pagos
+        .checked_add(ajustes_acopios)
+        .ok_or(DomainError::DesbordamientoAritmetico)?;
     let comprometido = acopios
         .checked_add(imputaciones_entrega)
         .ok_or(DomainError::DesbordamientoAritmetico)?;
+    let directas_ajustadas = directas
+        .checked_add(ajustes_directas)
+        .ok_or(DomainError::DesbordamientoAritmetico)?;
 
-    calcular_saldos_obra(pagos, comprometido, directas).map_err(ApiError::from)
+    calcular_saldos_obra(pagos_ajustados, comprometido, directas_ajustadas).map_err(ApiError::from)
 }
 
 pub(crate) fn normalizar_opcional(valor: Option<&str>) -> Option<String> {

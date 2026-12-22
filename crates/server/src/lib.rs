@@ -1,6 +1,7 @@
 #![cfg_attr(not(test), deny(clippy::unwrap_used, clippy::expect_used))]
 
 pub mod clientes;
+pub mod correcciones;
 pub mod db;
 pub mod economia;
 pub mod entregas;
