@@ -5,6 +5,7 @@ pub mod db;
 pub mod error;
 pub mod http;
 pub mod obras;
+pub mod productos;
 
 pub const APP_VERSION: &str = env!("CARGO_PKG_VERSION");
 pub const MIN_CLIENT_VERSION: &str = "0.1.0";

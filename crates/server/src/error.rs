@@ -32,10 +32,12 @@ impl From<DomainError> for ApiError {
             | DomainError::DesbordamientoAritmetico
             | DomainError::MotivoRequerido
             | DomainError::DatoObligatorio(_)
-            | DomainError::EstadoObraInvalido(_) => StatusCode::BAD_REQUEST,
-            DomainError::ClienteNoEncontrado(_) | DomainError::ObraNoEncontrada(_) => {
-                StatusCode::NOT_FOUND
-            }
+            | DomainError::EstadoObraInvalido(_)
+            | DomainError::PrecioInvalido(_)
+            | DomainError::ArchivoExcelInvalido(_) => StatusCode::BAD_REQUEST,
+            DomainError::ClienteNoEncontrado(_)
+            | DomainError::ObraNoEncontrada(_)
+            | DomainError::ProductoNoEncontrado(_) => StatusCode::NOT_FOUND,
             DomainError::DniCuitDuplicado(_) | DomainError::ClienteInactivo(_) => {
                 StatusCode::CONFLICT
             }

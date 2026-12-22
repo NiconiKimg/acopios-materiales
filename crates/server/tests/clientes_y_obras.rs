@@ -111,8 +111,7 @@ async fn tc_001_alta_persona_fisica_juridica_y_unicidad_dni_cuit() {
             "apellido": "Gómez",
             "es_persona_juridica": false,
             "dni_cuit": "30111222",
-            "telefono": "3415551111",
-            "apodo": "Anita"
+            "telefono": "3415551111"
         })),
     )
     .await;
