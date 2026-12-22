@@ -41,28 +41,55 @@ export function ContextMenuProvider({
     setMenu(null);
   }, []);
 
-  const openMenu = useCallback(
-    (event: React.MouseEvent, items: ContextMenuItem[], fixedItems?: ContextMenuItem[]) => {
-      event.preventDefault();
-      event.stopPropagation();
-      const fixed = fixedItems ?? defaultFixedItems;
-      if (items.length === 0 && fixed.length === 0) {
+  const showAt = useCallback(
+    (clientX: number, clientY: number, items: ContextMenuItem[], fixedItems: ContextMenuItem[]) => {
+      if (items.length === 0 && fixedItems.length === 0) {
         return;
       }
       const estimatedWidth = 236;
-      const estimatedHeight = (items.length + fixed.length) * 34 + (fixed.length > 0 ? 18 : 10);
+      const estimatedHeight =
+        (items.length + fixedItems.length) * 34 + (fixedItems.length > 0 ? 18 : 10);
       const maxX = Math.max(8, window.innerWidth - estimatedWidth - 8);
       const maxY = Math.max(8, window.innerHeight - estimatedHeight - 8);
       setFocusIndex(0);
       setMenu({
-        x: Math.min(Math.max(8, event.clientX), maxX),
-        y: Math.min(Math.max(8, event.clientY), maxY),
+        x: Math.min(Math.max(8, clientX), maxX),
+        y: Math.min(Math.max(8, clientY), maxY),
         items,
-        fixedItems: fixed,
+        fixedItems,
       });
     },
-    [defaultFixedItems],
+    [],
   );
+
+  const openMenu = useCallback(
+    (event: React.MouseEvent, items: ContextMenuItem[], fixedItems?: ContextMenuItem[]) => {
+      event.preventDefault();
+      event.stopPropagation();
+      showAt(event.clientX, event.clientY, items, fixedItems ?? defaultFixedItems);
+    },
+    [defaultFixedItems, showAt],
+  );
+
+  useEffect(() => {
+    function handleGlobalContextMenu(event: MouseEvent) {
+      if (event.defaultPrevented || defaultFixedItems.length === 0) {
+        return;
+      }
+      const target = event.target;
+      if (
+        target instanceof HTMLElement &&
+        target.closest("input, textarea, [contenteditable='true']") !== null
+      ) {
+        return;
+      }
+      event.preventDefault();
+      showAt(event.clientX, event.clientY, [], defaultFixedItems);
+    }
+
+    window.addEventListener("contextmenu", handleGlobalContextMenu);
+    return () => window.removeEventListener("contextmenu", handleGlobalContextMenu);
+  }, [defaultFixedItems, showAt]);
 
   useEffect(() => {
     if (menu === null) {

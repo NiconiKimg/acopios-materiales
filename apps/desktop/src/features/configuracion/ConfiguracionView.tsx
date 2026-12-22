@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useToast } from "../../components/ToastProvider";
 import { CLIENT_VERSION, DEFAULT_SERVER_URL, type ServerStatus } from "../../lib/api";
 import { getMostrarAnimacionInicio, setMostrarAnimacionInicio } from "../../lib/preferences";
+import { APP_SHORTCUTS } from "../../lib/shortcuts";
 
 interface ConfiguracionViewProps {
   serverStatus: ServerStatus | null;
@@ -53,6 +54,26 @@ export function ConfiguracionView({ serverStatus }: ConfiguracionViewProps) {
               className="h-4 w-4 accent-[#c5171a]"
             />
           </div>
+        </section>
+
+        <section className="py-5">
+          <h2 className="text-sm font-semibold text-[#1f2937]">Atajos de teclado</h2>
+          <p className="mt-1 text-xs text-[#6b7280]">
+            Atajos disponibles en toda la aplicación para moverse y operar más rápido.
+          </p>
+          <ul className="mt-3 divide-y divide-[#e5e7eb] border-t border-b border-[#e5e7eb]">
+            {APP_SHORTCUTS.map((shortcut) => (
+              <li
+                key={shortcut.id}
+                className="flex items-center justify-between gap-4 py-2 text-sm"
+              >
+                <span className="text-[#1f2937]">{shortcut.description}</span>
+                <kbd className="shrink-0 rounded border border-[#e5e7eb] bg-[#f9fafb] px-2 py-0.5 font-sans text-xs font-medium text-[#6b7280]">
+                  {shortcut.keys}
+                </kbd>
+              </li>
+            ))}
+          </ul>
         </section>
 
         <section className="py-5">

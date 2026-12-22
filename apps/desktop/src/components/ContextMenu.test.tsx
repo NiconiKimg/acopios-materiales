@@ -58,4 +58,24 @@ describe("ContextMenu", () => {
     fireEvent.keyDown(window, { key: "Escape" });
     expect(screen.queryByRole("menu")).not.toBeInTheDocument();
   });
+
+  it("abre el menú general con clic derecho en cualquier zona vacía y respeta campos editables", () => {
+    render(
+      <ContextMenuProvider
+        defaultFixedItems={[{ id: "actualizar", label: "Actualizar vista", onSelect: () => {} }]}
+      >
+        <div>
+          <p>Zona vacía</p>
+          <input aria-label="Campo editable" />
+        </div>
+      </ContextMenuProvider>,
+    );
+
+    fireEvent.contextMenu(screen.getByText("Zona vacía"));
+    expect(screen.getByRole("menuitem", { name: "Actualizar vista" })).toBeInTheDocument();
+    fireEvent.keyDown(window, { key: "Escape" });
+
+    fireEvent.contextMenu(screen.getByLabelText("Campo editable"));
+    expect(screen.queryByRole("menu")).not.toBeInTheDocument();
+  });
 });

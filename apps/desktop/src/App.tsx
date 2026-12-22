@@ -1,6 +1,6 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import logoRojo from "./assets/logo-rojo.svg";
-import { ContextMenuProvider } from "./components/ContextMenu";
+import { type ContextMenuItem, ContextMenuProvider } from "./components/ContextMenu";
 import { StartupSplash } from "./components/StartupSplash";
 import { ToastProvider } from "./components/ToastProvider";
 import { ClientesView } from "./features/clientes/ClientesView";
@@ -17,6 +17,7 @@ import {
   isClientCompatible,
 } from "./lib/api";
 import { getMostrarAnimacionInicio, prefersReducedMotion } from "./lib/preferences";
+import { focusCurrentSearchInput } from "./lib/shortcuts";
 
 type Section = "inicio" | "clientes" | "movimientos" | "entregas" | "productos" | "configuracion";
 
@@ -33,6 +34,15 @@ const NAV_ITEMS: ReadonlyArray<{ id: Section; label: string }> = [
   { id: "productos", label: "Productos" },
 ];
 
+const SHORTCUT_SECTIONS: Record<string, Section> = {
+  "1": "inicio",
+  "2": "clientes",
+  "3": "movimientos",
+  "4": "entregas",
+  "5": "productos",
+  "6": "configuracion",
+};
+
 export function App() {
   const [section, setSection] = useState<Section>("clientes");
   const [connection, setConnection] = useState<ConnectionState>({ kind: "checking" });
@@ -40,14 +50,10 @@ export function App() {
     () => getMostrarAnimacionInicio() && !prefersReducedMotion(),
   );
   const [logoBounceKey, setLogoBounceKey] = useState(0);
+  const [refreshTick, setRefreshTick] = useState(0);
 
-  useEffect(() => {
-    let active = true;
-
+  const checkHealth = useCallback(() => {
     fetchServerHealth(DEFAULT_SERVER_URL).then((result) => {
-      if (!active) {
-        return;
-      }
       if (result.ok) {
         setConnection({
           kind: "connected",
@@ -58,32 +64,85 @@ export function App() {
         setConnection({ kind: "offline", message: result.error });
       }
     });
-
-    return () => {
-      active = false;
-    };
   }, []);
+
+  const refreshView = useCallback(() => {
+    setRefreshTick((t) => t + 1);
+    checkHealth();
+  }, [checkHealth]);
+
+  useEffect(() => {
+    checkHealth();
+  }, [checkHealth]);
+
+  useEffect(() => {
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.altKey && !event.ctrlKey && !event.metaKey) {
+        const targetSection = SHORTCUT_SECTIONS[event.key];
+        if (targetSection !== undefined) {
+          event.preventDefault();
+          setSection(targetSection);
+          return;
+        }
+      }
+
+      if ((event.ctrlKey || event.metaKey) && !event.altKey) {
+        const key = event.key.toLowerCase();
+        if (key === "k") {
+          event.preventDefault();
+          focusCurrentSearchInput();
+          return;
+        }
+        if (key === "r") {
+          event.preventDefault();
+          refreshView();
+        }
+      }
+    }
+
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [refreshView]);
+
+  const generalContextItems = useMemo<ContextMenuItem[]>(
+    () => [
+      { id: "ctx-refresh", label: "Actualizar vista", onSelect: refreshView },
+      { id: "ctx-inicio", label: "Ir a Inicio", onSelect: () => setSection("inicio") },
+      {
+        id: "ctx-clientes",
+        label: "Ir a Clientes y Obras",
+        onSelect: () => setSection("clientes"),
+      },
+      {
+        id: "ctx-movimientos",
+        label: "Ir a Movimientos",
+        onSelect: () => setSection("movimientos"),
+      },
+      {
+        id: "ctx-entregas",
+        label: "Ir a Entregas",
+        onSelect: () => setSection("entregas"),
+      },
+      {
+        id: "ctx-productos",
+        label: "Ir a Productos",
+        onSelect: () => setSection("productos"),
+      },
+      {
+        id: "ctx-config",
+        label: "Ir a Configuración",
+        onSelect: () => setSection("configuracion"),
+      },
+    ],
+    [refreshView],
+  );
 
   const serverReady = connection.kind !== "checking";
   const serverStatus = connection.kind === "connected" ? connection.status : null;
 
   return (
     <ToastProvider>
-      <ContextMenuProvider
-        defaultFixedItems={[
-          { id: "nav-inicio", label: "Ir a Inicio", onSelect: () => setSection("inicio") },
-          {
-            id: "nav-clientes",
-            label: "Ir a Clientes y Obras",
-            onSelect: () => setSection("clientes"),
-          },
-          {
-            id: "nav-movimientos",
-            label: "Ir a Movimientos",
-            onSelect: () => setSection("movimientos"),
-          },
-        ]}
-      >
+      <ContextMenuProvider defaultFixedItems={generalContextItems}>
         <div className="flex h-screen bg-[#f3f4f6] text-[#1f2937]">
           <aside className="flex w-60 shrink-0 flex-col border-r border-[#e5e7eb] bg-white">
             <div className="border-b border-[#e5e7eb] px-5 py-4">
@@ -165,7 +224,7 @@ export function App() {
             </div>
           </aside>
 
-          <main className="min-w-0 flex-1 overflow-hidden">
+          <main key={`${section}-${refreshTick}`} className="min-w-0 flex-1 overflow-hidden">
             {section === "inicio" && <InicioView onNavigate={(target) => setSection(target)} />}
             {section === "clientes" && <ClientesView />}
             {section === "movimientos" && <MovimientosView />}

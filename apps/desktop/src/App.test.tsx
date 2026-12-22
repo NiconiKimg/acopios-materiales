@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { App } from "./App";
 
@@ -41,5 +41,15 @@ describe("App", () => {
     render(<App />);
 
     expect(await screen.findByText(/Cliente anterior a la versión mínima/)).toBeInTheDocument();
+  });
+
+  it("navega con atajo Alt + 6 hacia Configuración y muestra la lista de atajos", async () => {
+    mockFetch("0.1.0");
+    render(<App />);
+
+    fireEvent.keyDown(window, { key: "6", altKey: true });
+    expect(await screen.findByRole("heading", { name: "Atajos de teclado" })).toBeInTheDocument();
+    expect(screen.getByText("Ctrl + K")).toBeInTheDocument();
+    expect(screen.getByText("Ctrl + R")).toBeInTheDocument();
   });
 });
