@@ -1,0 +1,71 @@
+use axum::extract::State;
+use axum::http::StatusCode;
+use axum::routing::get;
+use axum::{Json, Router};
+use serde::{Deserialize, Serialize};
+use sqlx::SqlitePool;
+use tower_http::cors::CorsLayer;
+use tower_http::trace::TraceLayer;
+
+use crate::db::current_schema_version;
+use crate::{APP_VERSION, MIN_CLIENT_VERSION, SCHEMA_VERSION};
+
+#[derive(Clone)]
+pub struct AppState {
+    pool: SqlitePool,
+}
+
+impl AppState {
+    #[must_use]
+    pub const fn new(pool: SqlitePool) -> Self {
+        Self { pool }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ServerStatus {
+    pub status: String,
+    pub app_version: String,
+    pub min_client_version: String,
+    pub schema_version: String,
+}
+
+pub fn build_router(state: AppState) -> Router {
+    Router::new()
+        .route("/health", get(health_handler))
+        .route("/version", get(version_handler))
+        .layer(TraceLayer::new_for_http())
+        .layer(CorsLayer::permissive())
+        .with_state(state)
+}
+
+async fn health_handler(
+    State(state): State<AppState>,
+) -> Result<Json<ServerStatus>, (StatusCode, String)> {
+    build_status(&state.pool).await
+}
+
+async fn version_handler(
+    State(state): State<AppState>,
+) -> Result<Json<ServerStatus>, (StatusCode, String)> {
+    build_status(&state.pool).await
+}
+
+async fn build_status(pool: &SqlitePool) -> Result<Json<ServerStatus>, (StatusCode, String)> {
+    let schema_version = current_schema_version(pool)
+        .await
+        .map_err(|err| (StatusCode::SERVICE_UNAVAILABLE, err.to_string()))?;
+
+    let normalized = if schema_version.is_empty() {
+        SCHEMA_VERSION.to_owned()
+    } else {
+        schema_version
+    };
+
+    Ok(Json(ServerStatus {
+        status: "ok".to_owned(),
+        app_version: APP_VERSION.to_owned(),
+        min_client_version: MIN_CLIENT_VERSION.to_owned(),
+        schema_version: normalized,
+    }))
+}
