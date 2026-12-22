@@ -1,6 +1,7 @@
 #![cfg_attr(not(test), deny(clippy::unwrap_used, clippy::expect_used))]
 
 mod clientes;
+mod economia;
 mod error;
 mod excel_import;
 mod productos;
@@ -8,6 +9,11 @@ mod types;
 
 pub use clientes::{
     AccionBajaCliente, ClienteInput, ClienteValidado, EstadoObra, ObraInput, ObraValidada,
+};
+pub use economia::{
+    CalculoItemAcopio, EstadoAcopio, EstadoPago, ImputacionFifo, MedioPago, ResultadoFifo,
+    ResumenSaldosObra, TramoAporteFifo, calcular_item_acopio, calcular_saldos_obra,
+    consumir_aportes_fifo,
 };
 pub use error::DomainError;
 pub use excel_import::{

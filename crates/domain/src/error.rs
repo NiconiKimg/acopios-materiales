@@ -40,4 +40,16 @@ pub enum DomainError {
 
     #[error("No se pudo leer la planilla Excel: {0}")]
     ArchivoExcelInvalido(String),
+
+    #[error("El monto debe ser mayor a cero")]
+    MontoInvalido,
+
+    #[error("El medio de pago '{0}' no es válido")]
+    MedioPagoInvalido(String),
+
+    #[error("El acopio debe incluir al menos un producto")]
+    AcopioSinItems,
+
+    #[error("El producto '{0}' requiere ingresar un precio manual")]
+    PrecioManualRequerido(String),
 }

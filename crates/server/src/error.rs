@@ -34,7 +34,11 @@ impl From<DomainError> for ApiError {
             | DomainError::DatoObligatorio(_)
             | DomainError::EstadoObraInvalido(_)
             | DomainError::PrecioInvalido(_)
-            | DomainError::ArchivoExcelInvalido(_) => StatusCode::BAD_REQUEST,
+            | DomainError::ArchivoExcelInvalido(_)
+            | DomainError::MontoInvalido
+            | DomainError::MedioPagoInvalido(_)
+            | DomainError::AcopioSinItems
+            | DomainError::PrecioManualRequerido(_) => StatusCode::BAD_REQUEST,
             DomainError::ClienteNoEncontrado(_)
             | DomainError::ObraNoEncontrada(_)
             | DomainError::ProductoNoEncontrado(_) => StatusCode::NOT_FOUND,
