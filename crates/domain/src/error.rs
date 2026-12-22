@@ -64,4 +64,19 @@ pub enum DomainError {
 
     #[error("No se encontró la entrega con identificador {0}")]
     EntregaNoEncontrada(i64),
+
+    #[error("No se encontró la operación '{0}' con identificador {1}")]
+    OperacionNoEncontrada(&'static str, i64),
+
+    #[error("{0}")]
+    OperacionNoModificable(String),
+
+    #[error("El monto del ajuste debe ser distinto de cero")]
+    AjusteMontoCero,
+
+    #[error("La cantidad solicitada ({solicitada_m}) excede el disponible ({disponible_m})")]
+    CantidadExcedeDisponible {
+        solicitada_m: i64,
+        disponible_m: i64,
+    },
 }

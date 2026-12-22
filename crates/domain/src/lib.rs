@@ -1,6 +1,7 @@
 #![cfg_attr(not(test), deny(clippy::unwrap_used, clippy::expect_used))]
 
 mod clientes;
+mod correcciones;
 mod economia;
 mod entregas;
 mod error;
@@ -11,6 +12,7 @@ mod types;
 pub use clientes::{
     AccionBajaCliente, ClienteInput, ClienteValidado, EstadoObra, ObraInput, ObraValidada,
 };
+pub use correcciones::{AccionCorreccion, CuentaAjuste, calcular_valor_devolucion_acopio};
 pub use economia::{
     CalculoItemAcopio, EstadoAcopio, EstadoPago, ImputacionFifo, MedioPago, ResultadoFifo,
     ResumenSaldosObra, TramoAporteFifo, calcular_item_acopio, calcular_saldos_obra,
