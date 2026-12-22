@@ -14,6 +14,7 @@ import {
   listarCorrecciones,
   listarMovimientos,
 } from "../../lib/operacionesApi";
+import { useDebouncedValue } from "../../lib/useDebouncedValue";
 import { CorreccionModal, type ModoCorreccionModal } from "../obras/CorreccionModal";
 
 type MovTab = "movimientos" | "trazabilidad";
@@ -56,6 +57,7 @@ export function MovimientosView() {
   const { openMenu } = useContextMenu();
   const [tab, setTab] = useState<MovTab>("movimientos");
   const [query, setQuery] = useState("");
+  const debouncedQuery = useDebouncedValue(query, 200);
   const [tipo, setTipo] = useState("");
   const [desde, setDesde] = useState("");
   const [hasta, setHasta] = useState("");
@@ -72,7 +74,7 @@ export function MovimientosView() {
     setLoading(true);
     setError(null);
     const res = await listarMovimientos({
-      q: query,
+      q: debouncedQuery,
       tipo,
       fechaDesde: desde,
       fechaHasta: hasta,
@@ -86,7 +88,7 @@ export function MovimientosView() {
     }
     setMovs(res.data.items);
     setTotalMovs(res.data.total);
-  }, [query, tipo, desde, hasta, page]);
+  }, [debouncedQuery, tipo, desde, hasta, page]);
 
   const cargarCorrecciones = useCallback(async () => {
     setLoading(true);

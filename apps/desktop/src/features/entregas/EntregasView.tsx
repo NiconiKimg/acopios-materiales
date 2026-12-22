@@ -14,6 +14,7 @@ import {
   listarEntregas,
   obtenerEntrega,
 } from "../../lib/operacionesApi";
+import { useDebouncedValue } from "../../lib/useDebouncedValue";
 import { CorreccionModal, type ModoCorreccionModal } from "../obras/CorreccionModal";
 
 const PAGE_SIZE = 20;
@@ -22,6 +23,7 @@ export function EntregasView() {
   const { notify } = useToast();
   const { openMenu } = useContextMenu();
   const [query, setQuery] = useState("");
+  const debouncedQuery = useDebouncedValue(query, 200);
   const [desde, setDesde] = useState("");
   const [hasta, setHasta] = useState("");
   const [page, setPage] = useState(1);
@@ -36,7 +38,7 @@ export function EntregasView() {
     setLoading(true);
     setError(null);
     const res = await listarEntregas({
-      q: query,
+      q: debouncedQuery,
       fechaDesde: desde,
       fechaHasta: hasta,
       page,
@@ -49,7 +51,7 @@ export function EntregasView() {
     }
     setItems(res.data.items);
     setTotal(res.data.total);
-  }, [query, desde, hasta, page]);
+  }, [debouncedQuery, desde, hasta, page]);
 
   useEffect(() => {
     void cargar();

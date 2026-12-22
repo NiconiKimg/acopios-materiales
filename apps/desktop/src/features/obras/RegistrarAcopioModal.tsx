@@ -9,6 +9,7 @@ import {
 } from "../../lib/formatters";
 import { type ItemAcopioPayload, type MedioPago, registrarAcopio } from "../../lib/operacionesApi";
 import { type Producto, listarProductos } from "../../lib/productosApi";
+import { useDebouncedValue } from "../../lib/useDebouncedValue";
 
 interface LineaAcopio {
   producto: Producto;
@@ -28,6 +29,7 @@ export function RegistrarAcopioModal({ obraId, onSaved, onCancel }: RegistrarAco
   const [fecha, setFecha] = useState(hoyIso());
   const [observaciones, setObservaciones] = useState("");
   const [busqueda, setBusqueda] = useState("");
+  const debouncedBusqueda = useDebouncedValue(busqueda, 180);
   const [resultados, setResultados] = useState<Producto[]>([]);
   const [lineas, setLineas] = useState<LineaAcopio[]>([]);
   const [incluirPago, setIncluirPago] = useState(false);
@@ -50,18 +52,15 @@ export function RegistrarAcopioModal({ obraId, onSaved, onCancel }: RegistrarAco
 
   useEffect(() => {
     let active = true;
-    const timer = window.setTimeout(() => {
-      listarProductos({ q: busqueda, pageSize: 12 }).then((res) => {
-        if (active && res.ok) {
-          setResultados(res.data.items);
-        }
-      });
-    }, 180);
+    listarProductos({ q: debouncedBusqueda, pageSize: 12 }).then((res) => {
+      if (active && res.ok) {
+        setResultados(res.data.items);
+      }
+    });
     return () => {
       active = false;
-      window.clearTimeout(timer);
     };
-  }, [busqueda]);
+  }, [debouncedBusqueda]);
 
   function agregarProducto(producto: Producto) {
     setLineas((prev) => {

@@ -20,6 +20,7 @@ import {
   reactivarCliente,
 } from "../../lib/clientesApi";
 import { copyToClipboard } from "../../lib/formatters";
+import { useDebouncedValue } from "../../lib/useDebouncedValue";
 import { ObraDetalleView } from "../obras/ObraDetalleView";
 import { ClienteFormModal } from "./ClienteFormModal";
 import { ConfirmDialog } from "./ConfirmDialog";
@@ -50,6 +51,7 @@ export function ClientesView() {
   const { notify } = useToast();
   const { openMenu } = useContextMenu();
   const [query, setQuery] = useState("");
+  const debouncedQuery = useDebouncedValue(query, 200);
   const [incluirInactivos, setIncluirInactivos] = useState(false);
   const [page, setPage] = useState(1);
   const [listState, setListState] = useState<ListState>({ kind: "loading" });
@@ -66,7 +68,7 @@ export function ClientesView() {
   const cargarClientes = useCallback(async () => {
     setListState({ kind: "loading" });
     const res = await listarClientes({
-      q: query,
+      q: debouncedQuery,
       incluirInactivos,
       page,
       pageSize: PAGE_SIZE,
@@ -76,7 +78,7 @@ export function ClientesView() {
     } else {
       setListState({ kind: "error", message: res.error });
     }
-  }, [query, incluirInactivos, page]);
+  }, [debouncedQuery, incluirInactivos, page]);
 
   const cargarDetalle = useCallback(
     async (id: number) => {

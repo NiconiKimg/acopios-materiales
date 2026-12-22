@@ -9,6 +9,7 @@ import {
 } from "../../lib/formatters";
 import { type Acopio, type ItemEntregaPayload, registrarEntrega } from "../../lib/operacionesApi";
 import { type Producto, listarProductos } from "../../lib/productosApi";
+import { useDebouncedValue } from "../../lib/useDebouncedValue";
 
 interface LineaEntrega {
   key: string;
@@ -39,6 +40,7 @@ export function RegistrarEntregaModal({
   const [retiradorDni, setRetiradorDni] = useState("");
   const [observaciones, setObservaciones] = useState("");
   const [busquedaProd, setBusquedaProd] = useState("");
+  const debouncedBusquedaProd = useDebouncedValue(busquedaProd, 180);
   const [productos, setProductos] = useState<Producto[]>([]);
   const [lineas, setLineas] = useState<LineaEntrega[]>(() =>
     acopioInicial !== undefined
@@ -68,23 +70,20 @@ export function RegistrarEntregaModal({
   }, [busy, onCancel]);
 
   useEffect(() => {
-    if (busquedaProd.trim().length === 0) {
+    if (debouncedBusquedaProd.trim().length === 0) {
       setProductos([]);
       return;
     }
     let active = true;
-    const timer = window.setTimeout(() => {
-      listarProductos({ q: busquedaProd, pageSize: 8 }).then((res) => {
-        if (active && res.ok) {
-          setProductos(res.data.items);
-        }
-      });
-    }, 180);
+    listarProductos({ q: debouncedBusquedaProd, pageSize: 8 }).then((res) => {
+      if (active && res.ok) {
+        setProductos(res.data.items);
+      }
+    });
     return () => {
       active = false;
-      window.clearTimeout(timer);
     };
-  }, [busquedaProd]);
+  }, [debouncedBusquedaProd]);
 
   function agregarAcopio(acopio: Acopio) {
     const key = `acopio-${acopio.id}`;

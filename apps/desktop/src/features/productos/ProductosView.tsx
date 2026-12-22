@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { useContextMenu } from "../../components/ContextMenu";
 import { useToast } from "../../components/ToastProvider";
 import { copyToClipboard } from "../../lib/formatters";
+import { useDebouncedValue } from "../../lib/useDebouncedValue";
 import {
   type Producto,
   type ProductoPayload,
@@ -48,6 +49,7 @@ export function ProductosView() {
   const { notify } = useToast();
   const { openMenu } = useContextMenu();
   const [query, setQuery] = useState("");
+  const debouncedQuery = useDebouncedValue(query, 200);
   const [categoria, setCategoria] = useState("");
   const [categorias, setCategorias] = useState<string[]>([]);
   const [incluirInactivos, setIncluirInactivos] = useState(false);
@@ -60,7 +62,7 @@ export function ProductosView() {
   const cargarProductos = useCallback(async () => {
     setListState({ kind: "loading" });
     const res = await listarProductos({
-      q: query,
+      q: debouncedQuery,
       categoria,
       incluirInactivos,
       page,
@@ -71,7 +73,7 @@ export function ProductosView() {
     } else {
       setListState({ kind: "error", message: res.error });
     }
-  }, [query, categoria, incluirInactivos, page]);
+  }, [debouncedQuery, categoria, incluirInactivos, page]);
 
   const cargarCategorias = useCallback(async () => {
     const res = await listarCategorias();

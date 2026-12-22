@@ -18,6 +18,7 @@ import {
   revertirOperacion,
 } from "../../lib/operacionesApi";
 import { type Producto, listarProductos } from "../../lib/productosApi";
+import { useDebouncedValue } from "../../lib/useDebouncedValue";
 
 export type ModoCorreccionModal =
   | { kind: "anular"; entidad: EntidadOperacion; id: number; descripcion: string }
@@ -40,6 +41,7 @@ export function CorreccionModal({ modo, onSaved, onCancel }: CorreccionModalProp
   const [monto, setMonto] = useState("");
   const [cantidad, setCantidad] = useState("1");
   const [busquedaProd, setBusquedaProd] = useState("");
+  const debouncedBusquedaProd = useDebouncedValue(busquedaProd, 180);
   const [productos, setProductos] = useState<Producto[]>([]);
   const [reemplazo, setReemplazo] = useState<Producto | null>(null);
   const [cantidadReemplazo, setCantidadReemplazo] = useState("1");
@@ -62,18 +64,15 @@ export function CorreccionModal({ modo, onSaved, onCancel }: CorreccionModalProp
       return;
     }
     let active = true;
-    const timer = window.setTimeout(() => {
-      listarProductos({ q: busquedaProd, pageSize: 8 }).then((res) => {
-        if (active && res.ok) {
-          setProductos(res.data.items);
-        }
-      });
-    }, 180);
+    listarProductos({ q: debouncedBusquedaProd, pageSize: 8 }).then((res) => {
+      if (active && res.ok) {
+        setProductos(res.data.items);
+      }
+    });
     return () => {
       active = false;
-      window.clearTimeout(timer);
     };
-  }, [modo.kind, busquedaProd]);
+  }, [modo.kind, debouncedBusquedaProd]);
 
   const title =
     modo.kind === "anular"
