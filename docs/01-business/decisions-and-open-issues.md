@@ -331,3 +331,17 @@ Registro centralizado de decisiones del proyecto **Pedemonte Materiales**.
 - **Documentos afectados:** [ADR-001](../05-architecture/decisions/ADR-001-arquitectura-servidor-cliente-workspace.md), [installation.md](../09-operations/installation.md), [updates.md](../09-operations/updates.md).
 - **Impacto sobre el sistema:** Define la estructura del repositorio Rust y los dos artefactos del workflow `release.yml`.
 - **Observaciones pendientes:** Validada expresamente por el responsable del proyecto.
+
+### DEC-024 - Orden de imputación FIFO al retirar múltiples artículos no acopiados contra saldo a cuenta
+
+- **Estado:** `OPEN`
+- **Descripción:** Definir qué criterio de asignación aplicar cuando un cliente con saldo a cuenta positivo retira en una misma operación dos o más artículos no acopiados, especialmente si uno aumentó de precio desde la fecha de los aportes y el otro no.
+- **Contexto:** La imputación FIFO cronológica de aportes (`RN-008`) consume los pagos más antiguos según el orden en que se procesan los ítems. Cuando varios artículos compiten por un mismo saldo remanente distribuido en tramos con precios históricos distintos, el orden en que se asignan los tramos más antiguos altera qué artículo recibe el precio histórico más bajo.
+- **Alternativas analizadas:**
+  1. **Orden determinista de carga** (comportamiento actual implementado según `RN-008`): se imputan los ítems en el orden exacto en que fueron agregados en el remito/operación. Es simple, predecible, fácil de auditar y reproducible en el historial de movimientos.
+  2. **Optimización favorable al cliente**: priorizar automáticamente la asignación de los tramos más antiguos a los artículos con mayor variación porcentual de precio. Requiere lógica de optimización adicional y puede resultar menos evidente al explicar el desglose línea por línea al cliente.
+- **Decisión adoptada o propuesta:** Propuesta abierta; el código actual aplica de forma provisional la Alternativa 1 (orden determinista de carga) para mantener consistencia y trazabilidad hasta que el negocio confirme el criterio definitivo.
+- **Justificación:** Evita introducir una política comercial no validada y garantiza un cálculo reproducible y fácil de explicar.
+- **Documentos afectados:** [business-rules.md](business-rules.md), [CUU-009-registrar-entrega-de-materiales.md](../02-use-cases/user/CUU-009-registrar-entrega-de-materiales.md).
+- **Impacto sobre el sistema:** Afecta el orden de procesamiento en `registrar_entrega` cuando un remito incluye múltiples ítems con `usar_saldo_a_cuenta = true`.
+- **Observaciones pendientes:** Requiere validación comercial del responsable del proyecto para confirmar si se mantiene el orden determinista de carga o se cambia a priorización por mayor aumento.
