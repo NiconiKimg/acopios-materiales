@@ -1,12 +1,15 @@
 import { useCallback, useEffect, useState } from "react";
 import { useContextMenu } from "../../components/ContextMenu";
 import { useToast } from "../../components/ToastProvider";
+import { descargarArchivo } from "../../lib/documentosApi";
 import {
+  copyToClipboard,
   formatFechaCorta,
   formatFechaHora,
   formatMonedaArs,
   formatQtyMilli,
 } from "../../lib/formatters";
+import { buildWhatsAppUrl, formatearMensajeResumenObra } from "../../lib/whatsapp";
 import {
   type Acopio,
   type EntidadOperacion,
@@ -35,6 +38,7 @@ type ModalState =
 interface ObraDetalleViewProps {
   obraId: number;
   clienteNombre: string;
+  clienteTelefono?: string;
   onBack: () => void;
 }
 
@@ -64,7 +68,12 @@ function mapRefEntidad(mov: MovimientoResumen): EntidadOperacion | null {
   return null;
 }
 
-export function ObraDetalleView({ obraId, clienteNombre, onBack }: ObraDetalleViewProps) {
+export function ObraDetalleView({
+  obraId,
+  clienteNombre,
+  clienteTelefono = "",
+  onBack,
+}: ObraDetalleViewProps) {
   const { notify } = useToast();
   const { openMenu } = useContextMenu();
   const [resumen, setResumen] = useState<ResumenObra | null>(null);
@@ -128,6 +137,34 @@ export function ObraDetalleView({ obraId, clienteNombre, onBack }: ObraDetalleVi
     if (tab === "trazabilidad") {
       void cargarCorrecciones();
     }
+  }
+
+  async function handleDescargarPdf(path: string, filename: string) {
+    const res = await descargarArchivo(path, filename);
+    if (!res.ok) {
+      notify(res.error, "error");
+      return;
+    }
+    notify(`PDF generado (${res.data}).`, "success");
+  }
+
+  function handleCompartirWhatsApp() {
+    if (resumen === null) {
+      return;
+    }
+    const mensaje = formatearMensajeResumenObra({
+      obra_nombre: resumen.obra.nombre,
+      saldo_acopios_cts: resumen.saldo_acopios_cts,
+      saldo_entregas_directas_cts: resumen.saldo_entregas_directas_cts,
+    });
+    const url = buildWhatsAppUrl(clienteTelefono, mensaje);
+    if (url === null) {
+      void copyToClipboard(mensaje);
+      notify("El cliente no tiene teléfono válido. Mensaje copiado al portapapeles.", "warning");
+      return;
+    }
+    window.open(url, "_blank", "noopener,noreferrer");
+    notify("Abriendo WhatsApp con el resumen de cuenta.", "info");
   }
 
   if (loading && resumen === null) {
@@ -204,6 +241,25 @@ export function ObraDetalleView({ obraId, clienteNombre, onBack }: ObraDetalleVi
               className="btn-tactile rounded-md border border-[#e5e7eb] bg-white px-3.5 py-2 text-sm font-medium text-[#1f2937] hover:bg-[#f9fafb]"
             >
               Registrar entrega
+            </button>
+            <button
+              type="button"
+              onClick={() =>
+                void handleDescargarPdf(
+                  `/obras/${obraId}/resumen/pdf`,
+                  `estado-cuenta-obra-${obraId}.pdf`,
+                )
+              }
+              className="btn-tactile rounded-md border border-[#e5e7eb] bg-white px-3.5 py-2 text-sm font-medium text-[#1f2937] hover:bg-[#f9fafb]"
+            >
+              Resumen PDF
+            </button>
+            <button
+              type="button"
+              onClick={handleCompartirWhatsApp}
+              className="btn-tactile rounded-md border border-[#25d366] bg-white px-3.5 py-2 text-sm font-medium text-[#15803d] hover:bg-[#f0fdf4]"
+            >
+              WhatsApp
             </button>
             <button
               type="button"
@@ -309,6 +365,15 @@ export function ObraDetalleView({ obraId, clienteNombre, onBack }: ObraDetalleVi
                                 },
                               ]
                             : []),
+                          {
+                            id: "pdf-acopio",
+                            label: "Generar comprobante PDF",
+                            onSelect: () =>
+                              void handleDescargarPdf(
+                                `/acopios/${ac.id}/pdf`,
+                                `comprobante-acopio-${String(ac.id).padStart(6, "0")}.pdf`,
+                              ),
+                          },
                           ...(!anulado
                             ? [
                                 {
@@ -473,6 +538,15 @@ export function ObraDetalleView({ obraId, clienteNombre, onBack }: ObraDetalleVi
                           e,
                           activo
                             ? [
+                                {
+                                  id: "pdf-pago",
+                                  label: "Generar recibo PDF",
+                                  onSelect: () =>
+                                    void handleDescargarPdf(
+                                      `/pagos/${p.id}/pdf`,
+                                      `recibo-pago-${String(p.id).padStart(6, "0")}.pdf`,
+                                    ),
+                                },
                                 {
                                   id: "editar",
                                   label: "Modificar pago",

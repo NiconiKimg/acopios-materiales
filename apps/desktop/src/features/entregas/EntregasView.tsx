@@ -2,12 +2,14 @@ import { useCallback, useEffect, useState } from "react";
 import { CloseButton } from "../../components/CloseButton";
 import { useContextMenu } from "../../components/ContextMenu";
 import { useToast } from "../../components/ToastProvider";
+import { descargarArchivo } from "../../lib/documentosApi";
 import {
   copyToClipboard,
   formatFechaCorta,
   formatMonedaArs,
   formatQtyMilli,
 } from "../../lib/formatters";
+import { buildWhatsAppUrl, formatearMensajeEntrega } from "../../lib/whatsapp";
 import {
   type DetalleCompletoEntrega,
   type EntregaListaItem,
@@ -64,6 +66,47 @@ export function EntregasView() {
       return;
     }
     setDetalle(res.data);
+  }
+
+  async function descargarRemitoPdf(id: number) {
+    const filename = `remito-entrega-${String(id).padStart(6, "0")}.pdf`;
+    const res = await descargarArchivo(`/entregas/${id}/pdf`, filename);
+    if (!res.ok) {
+      notify(res.error, "error");
+      return;
+    }
+    notify(`Remito PDF generado (${res.data}).`, "success");
+  }
+
+  async function enviarWhatsAppEntrega(id: number) {
+    const res = await obtenerEntrega(id);
+    if (!res.ok) {
+      notify(res.error, "error");
+      return;
+    }
+    const itemsMsg = [
+      ...res.data.detalles.map((d) => ({
+        descripcion: d.producto_descripcion,
+        cantidad_m: d.cantidad_m,
+      })),
+      ...res.data.entregas_directas.map((ed) => ({
+        descripcion: ed.producto_descripcion,
+        cantidad_m: ed.cantidad_m,
+      })),
+    ];
+    const msg = formatearMensajeEntrega({
+      fecha_entrega: res.data.entrega.fecha_entrega,
+      obra_nombre: res.data.obra_nombre,
+      retirador_nombre: res.data.entrega.retirador_nombre,
+      items: itemsMsg,
+    });
+    const url = buildWhatsAppUrl("", msg);
+    if (url === null) {
+      void copyToClipboard(msg);
+      notify("Mensaje de entrega copiado. Abrí WhatsApp y pegalo junto al PDF.", "info", 4800);
+      return;
+    }
+    window.open(url, "_blank", "noopener,noreferrer");
   }
 
   const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
@@ -146,6 +189,16 @@ export function EntregasView() {
                           onSelect: () => void verDetalle(ent.id),
                         },
                         {
+                          id: "pdf",
+                          label: "Generar remito PDF (sin precios)",
+                          onSelect: () => void descargarRemitoPdf(ent.id),
+                        },
+                        {
+                          id: "whatsapp",
+                          label: "Preparar mensaje WhatsApp",
+                          onSelect: () => void enviarWhatsAppEntrega(ent.id),
+                        },
+                        {
                           id: "copiar-dni",
                           label: "Copiar DNI de quien retira",
                           onSelect: () => {
@@ -188,6 +241,13 @@ export function EntregasView() {
                     <td className="py-2.5 pr-3 text-right tabular-nums">{ent.cantidad_items}</td>
                     <td className="py-2.5 pr-3 text-xs">{ent.estado}</td>
                     <td className="py-2.5 text-right whitespace-nowrap">
+                      <button
+                        type="button"
+                        onClick={() => void descargarRemitoPdf(ent.id)}
+                        className="mr-3 text-xs font-medium text-[#6b7280] hover:text-[#1f2937]"
+                      >
+                        PDF
+                      </button>
                       <button
                         type="button"
                         onClick={() => void verDetalle(ent.id)}

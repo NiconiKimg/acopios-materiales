@@ -1,0 +1,78 @@
+import { formatFechaCorta, formatMonedaArs, formatQtyMilli } from "./formatters";
+
+export interface ItemMensajeEntrega {
+  descripcion: string;
+  cantidad_m: number;
+}
+
+export interface DatosMensajeEntrega {
+  fecha_entrega: string;
+  obra_nombre: string;
+  retirador_nombre: string;
+  items: ReadonlyArray<ItemMensajeEntrega>;
+}
+
+export interface DatosMensajeResumenObra {
+  obra_nombre: string;
+  saldo_acopios_cts: number;
+  saldo_entregas_directas_cts: number;
+}
+
+/** Normaliza teléfonos argentinos al formato E.164 sin `+` para `wa.me` (`549...`). */
+export function normalizarTelefonoArgentina(raw: string): string | null {
+  const digits = raw.replace(/\D/g, "");
+  if (digits.length === 0) {
+    return null;
+  }
+  if (digits.startsWith("549") && digits.length >= 12) {
+    return digits;
+  }
+  if (digits.startsWith("54") && digits.length >= 11) {
+    return `549${digits.slice(2)}`;
+  }
+  const sinCero = digits.startsWith("0") ? digits.slice(1) : digits;
+  if (sinCero.length < 8) {
+    return null;
+  }
+  return `549${sinCero}`;
+}
+
+export function formatearMensajeEntrega(datos: DatosMensajeEntrega): string {
+  const lineasMateriales = datos.items
+    .map((item) => `• ${item.descripcion} x${formatQtyMilli(item.cantidad_m)}`)
+    .join("\n");
+
+  return [
+    "*Comprobante de Entrega - Pedemonte Materiales*",
+    "",
+    `Fecha: *${formatFechaCorta(datos.fecha_entrega)}*`,
+    `Obra: *${datos.obra_nombre}*`,
+    `Retiró: *${datos.retirador_nombre}*`,
+    "",
+    "*Materiales:*",
+    lineasMateriales,
+    "",
+    "Gracias por su confianza.",
+  ].join("\n");
+}
+
+export function formatearMensajeResumenObra(datos: DatosMensajeResumenObra): string {
+  return [
+    "*Resumen de Cuenta - Pedemonte Materiales*",
+    "",
+    `Obra: *${datos.obra_nombre}*`,
+    `Saldo de acopios: *${formatMonedaArs(datos.saldo_acopios_cts)}*`,
+    `Entregas directas / deuda: *${formatMonedaArs(datos.saldo_entregas_directas_cts)}*`,
+    "",
+    "Adjuntamos el detalle actualizado en PDF.",
+    "Gracias por su confianza.",
+  ].join("\n");
+}
+
+export function buildWhatsAppUrl(telefono: string, mensaje: string): string | null {
+  const normalized = normalizarTelefonoArgentina(telefono);
+  if (normalized === null) {
+    return null;
+  }
+  return `https://wa.me/${normalized}?text=${encodeURIComponent(mensaje)}`;
+}

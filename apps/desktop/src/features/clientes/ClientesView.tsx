@@ -19,6 +19,7 @@ import {
   obtenerCliente,
   reactivarCliente,
 } from "../../lib/clientesApi";
+import { descargarArchivo } from "../../lib/documentosApi";
 import { copyToClipboard } from "../../lib/formatters";
 import { useDebouncedValue } from "../../lib/useDebouncedValue";
 import { ObraDetalleView } from "../obras/ObraDetalleView";
@@ -200,9 +201,24 @@ export function ClientesView() {
       <ObraDetalleView
         obraId={obraAbierta.id}
         clienteNombre={obraAbierta.clienteNombre}
+        {...(detalle !== null && detalle.cliente.telefono.trim().length > 0
+          ? { clienteTelefono: detalle.cliente.telefono }
+          : {})}
         onBack={() => setObraAbierta(null)}
       />
     );
+  }
+
+  async function handleExportarExcel(cliente: ClienteResumen) {
+    const res = await descargarArchivo(
+      `/clientes/${cliente.id}/exportar-excel`,
+      `historial-cliente-${cliente.id}.xlsx`,
+    );
+    if (!res.ok) {
+      notify(res.error, "error");
+      return;
+    }
+    notify(`Excel exportado (${res.data}).`, "success");
   }
 
   const totalPages =
@@ -330,6 +346,11 @@ export function ClientesView() {
                               },
                             },
                             {
+                              id: "exportar-excel",
+                              label: "Exportar historial a Excel",
+                              onSelect: () => void handleExportarExcel(item),
+                            },
+                            {
                               id: "copiar-dni",
                               label: "Copiar DNI / CUIT",
                               onSelect: () => {
@@ -452,6 +473,13 @@ export function ClientesView() {
                 </div>
 
                 <div className="flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    onClick={() => void handleExportarExcel(detalle.cliente)}
+                    className="btn-tactile rounded-md border border-[#e5e7eb] px-3 py-1.5 text-xs font-medium text-[#1f2937] hover:bg-[#f9fafb]"
+                  >
+                    Exportar Excel
+                  </button>
                   <button
                     type="button"
                     onClick={() => {

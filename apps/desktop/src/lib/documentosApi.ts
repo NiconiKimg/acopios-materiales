@@ -1,0 +1,134 @@
+import { type ApiResult, DEFAULT_SERVER_URL } from "./api";
+
+export interface ConfiguracionNegocio {
+  nombre_comercial: string;
+  direccion: string;
+  telefono: string;
+  cuit: string;
+  email: string;
+  carpeta_backups: string;
+  frecuencia_backup: string;
+  actualizado_en: string;
+}
+
+export type ActualizarConfiguracionPayload = Omit<ConfiguracionNegocio, "actualizado_en">;
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null;
+}
+
+function isString(value: unknown): value is string {
+  return typeof value === "string";
+}
+
+function parseConfiguracion(raw: unknown): ConfiguracionNegocio | null {
+  if (!isRecord(raw)) {
+    return null;
+  }
+  if (
+    !isString(raw.nombre_comercial) ||
+    !isString(raw.direccion) ||
+    !isString(raw.telefono) ||
+    !isString(raw.cuit) ||
+    !isString(raw.email) ||
+    !isString(raw.carpeta_backups) ||
+    !isString(raw.frecuencia_backup) ||
+    !isString(raw.actualizado_en)
+  ) {
+    return null;
+  }
+  return {
+    nombre_comercial: raw.nombre_comercial,
+    direccion: raw.direccion,
+    telefono: raw.telefono,
+    cuit: raw.cuit,
+    email: raw.email,
+    carpeta_backups: raw.carpeta_backups,
+    frecuencia_backup: raw.frecuencia_backup,
+    actualizado_en: raw.actualizado_en,
+  };
+}
+
+export async function obtenerConfiguracion(
+  baseUrl: string = DEFAULT_SERVER_URL,
+): Promise<ApiResult<ConfiguracionNegocio>> {
+  const normalizedUrl = baseUrl.replace(/\/+$/, "");
+  try {
+    const response = await fetch(`${normalizedUrl}/configuracion`);
+    const raw: unknown = await response.json().catch(() => null);
+    if (!response.ok) {
+      const msg =
+        isRecord(raw) && isString(raw.error)
+          ? raw.error
+          : `El servidor respondió con código ${response.status}`;
+      return { ok: false, error: msg };
+    }
+    const parsed = parseConfiguracion(raw);
+    if (parsed === null) {
+      return { ok: false, error: "La configuración recibida no es válida" };
+    }
+    return { ok: true, data: parsed };
+  } catch {
+    return { ok: false, error: "No se pudo conectar con el servidor local" };
+  }
+}
+
+export async function actualizarConfiguracion(
+  payload: ActualizarConfiguracionPayload,
+  baseUrl: string = DEFAULT_SERVER_URL,
+): Promise<ApiResult<ConfiguracionNegocio>> {
+  const normalizedUrl = baseUrl.replace(/\/+$/, "");
+  try {
+    const response = await fetch(`${normalizedUrl}/configuracion`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+    const raw: unknown = await response.json().catch(() => null);
+    if (!response.ok) {
+      const msg =
+        isRecord(raw) && isString(raw.error)
+          ? raw.error
+          : `El servidor respondió con código ${response.status}`;
+      return { ok: false, error: msg };
+    }
+    const parsed = parseConfiguracion(raw);
+    if (parsed === null) {
+      return { ok: false, error: "La respuesta del servidor no es válida" };
+    }
+    return { ok: true, data: parsed };
+  } catch {
+    return { ok: false, error: "No se pudo conectar con el servidor local" };
+  }
+}
+
+export async function descargarArchivo(
+  path: string,
+  fallbackFilename: string,
+  baseUrl: string = DEFAULT_SERVER_URL,
+): Promise<ApiResult<string>> {
+  const normalizedUrl = baseUrl.replace(/\/+$/, "");
+  try {
+    const response = await fetch(`${normalizedUrl}${path}`);
+    if (!response.ok) {
+      const raw: unknown = await response.json().catch(() => null);
+      const msg =
+        isRecord(raw) && isString(raw.error)
+          ? raw.error
+          : `No se pudo generar el documento (código ${response.status})`;
+      return { ok: false, error: msg };
+    }
+    const blob = await response.blob();
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = fallbackFilename;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    return { ok: true, data: fallbackFilename };
+  } catch {
+    return { ok: false, error: "No se pudo conectar con el servidor local" };
+  }
+}
