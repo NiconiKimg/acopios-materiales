@@ -15,6 +15,7 @@ path = "src/main.rs"
 
 [dependencies]
 axum.workspace = true
+pedemonte-domain = { path = "../domain" }
 serde.workspace = true
 serde_json.workspace = true
 sqlx.workspace = true
