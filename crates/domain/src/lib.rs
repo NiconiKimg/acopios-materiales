@@ -2,6 +2,7 @@
 
 mod clientes;
 mod economia;
+mod entregas;
 mod error;
 mod excel_import;
 mod productos;
@@ -15,6 +16,7 @@ pub use economia::{
     ResumenSaldosObra, TramoAporteFifo, calcular_item_acopio, calcular_saldos_obra,
     consumir_aportes_fifo,
 };
+pub use entregas::{DesgloseRetiroAcopio, OrigenEntregaDirecta, calcular_desglose_retiro_acopio};
 pub use error::DomainError;
 pub use excel_import::{
     FilaExcelParseada, PlanillaExcelLeida, parse_lista_precios_xlsx, parse_price_cents,

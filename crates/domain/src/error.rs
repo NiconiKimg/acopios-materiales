@@ -52,4 +52,16 @@ pub enum DomainError {
 
     #[error("El producto '{0}' requiere ingresar un precio manual")]
     PrecioManualRequerido(String),
+
+    #[error("La entrega debe incluir al menos un ítem")]
+    EntregaSinItems,
+
+    #[error("No se encontró el acopio con identificador {0}")]
+    AcopioNoEncontrado(i64),
+
+    #[error("El acopio {0} no está vigente para nuevos retiros")]
+    AcopioNoVigente(i64),
+
+    #[error("No se encontró la entrega con identificador {0}")]
+    EntregaNoEncontrada(i64),
 }
