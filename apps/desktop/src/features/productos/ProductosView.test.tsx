@@ -42,13 +42,20 @@ describe("ProductosView", () => {
         );
       }
       return new Response(
-        JSON.stringify({ items: [productoBase], total: 1, page: 1, page_size: 30 }),
+        JSON.stringify({
+          items: [productoBase],
+          total: 1,
+          page: 1,
+          page_size: 30,
+          ultima_actualizacion: "2026-12-22T15:30:00Z",
+        }),
         { status: 200 },
       );
     });
 
     render(<ProductosView />);
     expect(await screen.findByText("CEMENTO MEDIA BOLSA")).toBeInTheDocument();
+    expect(screen.getByText(/Última actualización:/)).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: "Historial" }));
     expect(await screen.findByText("Historial de precios")).toBeInTheDocument();
@@ -131,5 +138,67 @@ describe("ProductosView", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Cambiar archivo" }));
     expect(screen.getByLabelText("Seleccionar archivo .xlsx")).toBeInTheDocument();
+  });
+
+  it("avisa si quedan errores sin corregir y permite corregirlos en línea", async () => {
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          hoja: "Hoja1",
+          categorias_detectadas: 0,
+          resumen: {
+            nuevos: 0,
+            modificados: 0,
+            sin_cambios: 0,
+            ausentes: 0,
+            duplicados: 0,
+            errores: 1,
+          },
+          items: [
+            {
+              fila: 50,
+              codigo: "ERR01",
+              descripcion: "PRODUCTO ERROR",
+              categoria: null,
+              precio_sin_iva_cts: null,
+              precio_con_iva_cts: 12100,
+              precio_anterior_sin_iva_cts: null,
+              precio_anterior_con_iva_cts: null,
+              producto_existente_id: null,
+              estado: "ERROR",
+              detalle: "Precio s/IVA inválido",
+              es_precio_comodin: false,
+            },
+          ],
+        }),
+        { status: 200 },
+      ),
+    );
+
+    render(<ImportarExcelModal onComplete={() => {}} onCancel={() => {}} />);
+
+    const fileInput = screen.getByLabelText("Seleccionar archivo .xlsx");
+    const file = new File([new Uint8Array([1, 2, 3])], "errores.xlsx", {
+      type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    });
+    Object.defineProperty(file, "arrayBuffer", {
+      value: async () => new Uint8Array([1, 2, 3]).buffer,
+    });
+    fireEvent.change(fileInput, { target: { files: [file] } });
+
+    expect(await screen.findByText("PRODUCTO ERROR")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Confirmar importación" }));
+    expect(await screen.findByText(/Tenés 1 error sin corregir/)).toBeInTheDocument();
+    fireEvent.click(screen.getAllByRole("button", { name: "Cancelar" })[1] ?? document.body);
+
+    fireEvent.click(screen.getByRole("button", { name: "Corregir" }));
+    fireEvent.change(screen.getByLabelText("Precio s/IVA corregido"), {
+      target: { value: "100,00" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Aplicar" }));
+
+    expect(await screen.findByText("Corregido manualmente", { exact: false })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Errores (0)" })).toBeInTheDocument();
   });
 });

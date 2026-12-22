@@ -26,6 +26,7 @@ export interface ProductosPaginados {
   total: number;
   page: number;
   page_size: number;
+  ultima_actualizacion: string | null;
 }
 
 export interface ProductoPayload {
@@ -217,12 +218,13 @@ function parseProductosPaginados(value: unknown): ProductosPaginados | null {
   if (!isRecord(value)) {
     return null;
   }
-  const { items, total, page, page_size } = value;
+  const { items, total, page, page_size, ultima_actualizacion } = value;
   if (
     !Array.isArray(items) ||
     !isFiniteNumber(total) ||
     !isFiniteNumber(page) ||
-    !isFiniteNumber(page_size)
+    !isFiniteNumber(page_size) ||
+    !isNullableString(ultima_actualizacion)
   ) {
     return null;
   }
@@ -234,7 +236,7 @@ function parseProductosPaginados(value: unknown): ProductosPaginados | null {
     }
     parsed.push(p);
   }
-  return { items: parsed, total, page, page_size };
+  return { items: parsed, total, page, page_size, ultima_actualizacion };
 }
 
 function parseStringArray(value: unknown): string[] | null {

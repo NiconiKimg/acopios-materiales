@@ -27,6 +27,20 @@ type ModalState =
   | { kind: "historial"; producto: Producto }
   | { kind: "importar" };
 
+function formatUltimaActualizacion(iso: string): string {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) {
+    return iso.slice(0, 16).replace("T", " ");
+  }
+  return new Intl.DateTimeFormat("es-AR", {
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  }).format(date);
+}
+
 export function ProductosView() {
   const [query, setQuery] = useState("");
   const [categoria, setCategoria] = useState("");
@@ -101,6 +115,12 @@ export function ProductosView() {
           <h1 className="text-xl font-semibold text-[#1f2937]">Productos</h1>
           <p className="text-sm text-[#6b7280]">
             Catálogo de materiales, precios s/IVA y c/IVA e importación desde Excel.
+            {listState.kind === "ready" && listState.data.ultima_actualizacion !== null && (
+              <span className="ml-2 text-xs text-[#6b7280]">
+                (Última actualización:{" "}
+                {formatUltimaActualizacion(listState.data.ultima_actualizacion)})
+              </span>
+            )}
           </p>
         </div>
         <div className="flex gap-2">
@@ -220,7 +240,7 @@ export function ProductosView() {
               {listState.data.items.map((prod) => (
                 <tr
                   key={prod.id}
-                  className={`transition-colors hover:bg-[#f9fafb] ${prod.activo ? "" : "opacity-60"}`}
+                  className={`transition-colors hover:bg-[#eceef1] ${prod.activo ? "" : "opacity-60"}`}
                 >
                   <td className="py-2.5 pr-3 font-medium text-[#1f2937]">{prod.codigo}</td>
                   <td className="py-2.5 pr-3 text-[#1f2937]">

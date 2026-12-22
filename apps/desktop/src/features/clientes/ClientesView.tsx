@@ -290,7 +290,7 @@ export function ClientesView() {
                         type="button"
                         onClick={() => setSelectedId(item.id)}
                         className={`flex w-full items-center justify-between gap-4 px-6 py-3 text-left transition-colors ${
-                          isSelected ? "bg-[#f9fafb]" : "hover:bg-[#f9fafb]"
+                          isSelected ? "bg-[#e5e7eb]" : "hover:bg-[#eceef1]"
                         } ${item.activo ? "" : "opacity-65"}`}
                       >
                         <div className="min-w-0">

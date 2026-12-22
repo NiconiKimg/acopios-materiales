@@ -44,6 +44,7 @@ pub struct ProductosPaginados {
     pub total: i64,
     pub page: u32,
     pub page_size: u32,
+    pub ultima_actualizacion: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -246,11 +247,17 @@ pub async fn listar_productos(
     .fetch_all(state.pool())
     .await?;
 
+    let ultima_actualizacion: Option<String> =
+        sqlx::query_scalar("SELECT MAX(actualizado_en) FROM productos")
+            .fetch_one(state.pool())
+            .await?;
+
     Ok(Json(ProductosPaginados {
         items: rows.into_iter().map(ProductoResponse::from).collect(),
         total,
         page,
         page_size: page_size as u32,
+        ultima_actualizacion,
     }))
 }
 

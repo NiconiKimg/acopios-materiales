@@ -91,7 +91,7 @@ export function HistorialPreciosModal({ producto, onClose }: HistorialPreciosMod
               </thead>
               <tbody className="divide-y divide-[#e5e7eb]">
                 {entries.map((entry) => (
-                  <tr key={entry.id} className="transition-colors hover:bg-[#f9fafb]">
+                  <tr key={entry.id} className="transition-colors hover:bg-[#eceef1]">
                     <td className="py-2.5 pr-3 text-[#6b7280] tabular-nums">
                       {entry.vigente_desde.slice(0, 10)}
                     </td>
