@@ -6,4 +6,4 @@ dist
 *.db
 *.db-wal
 *.db-shm
-LISTA0112.xlsx
+LISTA0112*.xlsx

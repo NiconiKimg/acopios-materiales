@@ -9,4 +9,4 @@ pub mod productos;
 
 pub const APP_VERSION: &str = env!("CARGO_PKG_VERSION");
 pub const MIN_CLIENT_VERSION: &str = "0.1.0";
-pub const SCHEMA_VERSION: &str = "0001_inicial";
+pub const SCHEMA_VERSION: &str = "0002_ajustar_clientes";
