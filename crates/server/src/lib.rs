@@ -1,0 +1,8 @@
+#![cfg_attr(not(test), deny(clippy::unwrap_used, clippy::expect_used))]
+
+pub mod db;
+pub mod http;
+
+pub const APP_VERSION: &str = env!("CARGO_PKG_VERSION");
+pub const MIN_CLIENT_VERSION: &str = "0.1.0";
+pub const SCHEMA_VERSION: &str = "0001_inicial";
