@@ -38,13 +38,16 @@ impl From<DomainError> for ApiError {
             | DomainError::MontoInvalido
             | DomainError::MedioPagoInvalido(_)
             | DomainError::AcopioSinItems
-            | DomainError::PrecioManualRequerido(_) => StatusCode::BAD_REQUEST,
+            | DomainError::PrecioManualRequerido(_)
+            | DomainError::EntregaSinItems => StatusCode::BAD_REQUEST,
             DomainError::ClienteNoEncontrado(_)
             | DomainError::ObraNoEncontrada(_)
-            | DomainError::ProductoNoEncontrado(_) => StatusCode::NOT_FOUND,
-            DomainError::DniCuitDuplicado(_) | DomainError::ClienteInactivo(_) => {
-                StatusCode::CONFLICT
-            }
+            | DomainError::ProductoNoEncontrado(_)
+            | DomainError::AcopioNoEncontrado(_)
+            | DomainError::EntregaNoEncontrada(_) => StatusCode::NOT_FOUND,
+            DomainError::DniCuitDuplicado(_)
+            | DomainError::ClienteInactivo(_)
+            | DomainError::AcopioNoVigente(_) => StatusCode::CONFLICT,
         };
         Self::new(status, err.to_string())
     }
