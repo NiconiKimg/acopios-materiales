@@ -1,0 +1,9 @@
+/target
+/node_modules
+/dist
+.env
+*.key
+*.db
+*.db-wal
+*.db-shm
+LISTA0112.xlsx
