@@ -108,14 +108,23 @@ jobs:
           Remove-Item -Recurse -Force $stageDir -ErrorAction SilentlyContinue
           New-Item -ItemType Directory -Force -Path $stageDir | Out-Null
           Copy-Item target/release/pedemonte-server.exe $stageDir/
+          Copy-Item scripts/windows/instalar-servidor.ps1 $stageDir/
+          Copy-Item scripts/windows/desinstalar-servidor.ps1 $stageDir/
           @(
             "Pedemonte Materiales - Servidor local"
             "Version: $env:TARGET_TAG"
             ""
-            "Ejecutar pedemonte-server.exe en la PC Principal."
-            "Variables opcionales:"
+            "Instalacion recomendada (como Administrador en PowerShell):"
+            "  .\instalar-servidor.ps1"
+            ""
+            "Desinstalacion (conserva datos y backups):"
+            "  .\desinstalar-servidor.ps1"
+            ""
+            "Variables opcionales para ejecucion manual:"
+            "  PEDEMONTE_DATA_DIR=."
             "  PEDEMONTE_DB_PATH=pedemonte.db"
             "  PEDEMONTE_BIND_ADDR=0.0.0.0:3030"
+            "  PEDEMONTE_DISCOVERY_PORT=3031"
           ) | Set-Content -Path "$stageDir/README.txt" -Encoding UTF8
           $zipPath = "target/release/pedemonte-server-windows-x64.zip"
           Remove-Item -Force $zipPath -ErrorAction SilentlyContinue
