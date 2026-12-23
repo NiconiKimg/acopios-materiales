@@ -8,67 +8,73 @@ afterEach(() => {
   globalThis.localStorage?.clear();
 });
 
-describe("ConfiguracionView", () => {
-  it("muestra alerta de backup pendiente, permite crear backup y probar conexión", async () => {
-    vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
-      const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
-      if (url.endsWith("/configuracion")) {
-        return new Response(
-          JSON.stringify({
-            nombre_comercial: "Pedemonte Materiales",
-            direccion: "Silvestre Begnis 1050",
-            telefono: "3412715050",
-            cuit: "30-71655456-9",
-            email: "pedemontemat@gmail.com",
-            carpeta_backups: "backups",
-            frecuencia_backup: "DIARIA",
-            actualizado_en: "2026-12-22T00:00:00Z",
-          }),
-          { status: 200 },
-        );
-      }
-      if (url.endsWith("/backups") && init?.method === "POST") {
-        return new Response(
-          JSON.stringify({
-            id: 1,
-            ruta_archivo: "C:/backups/bkp.db",
-            nombre_archivo: "bkp.db",
-            tamano_bytes: 2048,
-            sha256: "a".repeat(64),
-            version_esquema: "0003",
-            tipo: "MANUAL",
-            estado: "OK",
-            detalle_error: null,
-            fecha_hora: "2026-12-23T12:00:00Z",
-          }),
-          { status: 201 },
-        );
-      }
-      if (url.endsWith("/backups")) {
-        return new Response(
-          JSON.stringify({
-            items: [],
-            carpeta_backups: "C:/backups",
-            ultimo_backup_ok: null,
-            alerta_sin_backup_reciente: true,
-          }),
-          { status: 200 },
-        );
-      }
-      if (url.endsWith("/health")) {
-        return new Response(
-          JSON.stringify({
-            status: "ok",
-            app_version: "0.1.0",
-            min_client_version: "0.1.0",
-            schema_version: "0003",
-          }),
-          { status: 200 },
-        );
-      }
-      return new Response(JSON.stringify({}), { status: 404 });
-    });
+function mockConfigFetch() {
+  vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
+    const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
+    if (url.endsWith("/configuracion")) {
+      return new Response(
+        JSON.stringify({
+          nombre_comercial: "Pedemonte Materiales",
+          direccion: "Silvestre Begnis 1050",
+          telefono: "3412715050",
+          cuit: "30-71655456-9",
+          email: "pedemontemat@gmail.com",
+          carpeta_backups: "backups",
+          frecuencia_backup: "DIARIA",
+          actualizado_en: "2026-12-22T00:00:00Z",
+        }),
+        { status: 200 },
+      );
+    }
+    if (url.endsWith("/backups") && init?.method === "POST") {
+      return new Response(
+        JSON.stringify({
+          id: 1,
+          ruta_archivo: "C:/backups/bkp.db",
+          nombre_archivo: "bkp.db",
+          tamano_bytes: 2048,
+          sha256: "a".repeat(64),
+          version_esquema: "0003",
+          tipo: "MANUAL",
+          estado: "OK",
+          detalle_error: null,
+          fecha_hora: "2026-12-23T12:00:00Z",
+        }),
+        { status: 201 },
+      );
+    }
+    if (url.endsWith("/backups")) {
+      return new Response(
+        JSON.stringify({
+          items: [],
+          carpeta_backups: "C:/backups",
+          ultimo_backup_ok: null,
+          alerta_sin_backup_reciente: true,
+        }),
+        { status: 200 },
+      );
+    }
+    if (url.endsWith("/health")) {
+      return new Response(
+        JSON.stringify({
+          status: "ok",
+          app_version: "0.1.0",
+          min_client_version: "0.1.0",
+          schema_version: "0003",
+        }),
+        { status: 200 },
+      );
+    }
+    if (url.endsWith("/latest.json")) {
+      return new Response("", { status: 404 });
+    }
+    return new Response(JSON.stringify({}), { status: 404 });
+  });
+}
 
+describe("ConfiguracionView", () => {
+  it("organiza en 4 pestañas, permite crear backup y colapsa la conexión cuando está conectada", async () => {
+    mockConfigFetch();
     render(
       <ToastProvider>
         <ConfiguracionView
@@ -83,13 +89,29 @@ describe("ConfiguracionView", () => {
     );
 
     expect(
+      await screen.findByText(/se comparten entre todas las computadoras/i),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Elegir carpeta..." })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Backups" }));
+    expect(
       await screen.findByText(/No se registró un backup válido en las últimas 24 horas/i),
     ).toBeInTheDocument();
-
     fireEvent.click(screen.getByRole("button", { name: "Crear backup ahora" }));
     expect(await screen.findByText(/Backup verificado creado/i)).toBeInTheDocument();
 
+    fireEvent.click(screen.getByRole("button", { name: "Conexión y actualizaciones" }));
+    expect(await screen.findByText("Conectado al servidor")).toBeInTheDocument();
+    expect(screen.queryByLabelText("Dirección del servidor")).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Configurar conexión" }));
+    expect(screen.getByLabelText("Dirección del servidor")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Probar conexión" }));
     expect(await screen.findByText(/Conexión correcta: servidor v0\.1\.0/i)).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Buscar actualizaciones" }));
+    expect(
+      (await screen.findAllByText(/No hay versiones más nuevas publicadas/i)).length,
+    ).toBeGreaterThanOrEqual(1);
   });
 });

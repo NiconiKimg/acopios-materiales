@@ -1,5 +1,6 @@
 import type { CSSProperties, ReactNode } from "react";
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
+import { prefersReducedMotion } from "../lib/preferences";
 
 export type ToastKind = "success" | "error" | "warning" | "info";
 
@@ -55,14 +56,15 @@ export function ToastProvider({ children }: { children: ReactNode }) {
 function ToastCard({ toast, onDismiss }: { toast: ToastItem; onDismiss: (id: number) => void }) {
   const [paused, setPaused] = useState(false);
   const style = KIND_STYLES[toast.kind];
+  const reducedMotion = prefersReducedMotion();
 
   useEffect(() => {
-    if (paused) {
+    if (!reducedMotion || paused) {
       return;
     }
     const timer = window.setTimeout(() => onDismiss(toast.id), toast.durationMs);
     return () => window.clearTimeout(timer);
-  }, [paused, toast.id, toast.durationMs, onDismiss]);
+  }, [reducedMotion, paused, toast.id, toast.durationMs, onDismiss]);
 
   const progressStyle = { "--toast-duration": `${toast.durationMs}ms` } as CSSProperties;
 
@@ -70,20 +72,20 @@ function ToastCard({ toast, onDismiss }: { toast: ToastItem; onDismiss: (id: num
     <output
       onMouseEnter={() => setPaused(true)}
       onMouseLeave={() => setPaused(false)}
-      className={`anim-toast-in pointer-events-auto relative block overflow-hidden rounded-md border border-[#e5e7eb] border-l-4 ${style.border} bg-white px-4 py-3 shadow-sm`}
+      className={`anim-toast-in pointer-events-auto relative block overflow-hidden rounded-md border border-[#d1d5db] border-l-4 ${style.border} bg-white px-4 py-3 shadow-sm`}
     >
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <p className="text-[11px] font-semibold uppercase tracking-wide text-[#6b7280]">
+          <p className="text-[11px] font-semibold uppercase tracking-wide text-[#4b5563]">
             {style.label}
           </p>
-          <p className="mt-0.5 text-sm text-[#1f2937]">{toast.message}</p>
+          <p className="mt-0.5 text-sm text-[#111827]">{toast.message}</p>
         </div>
         <button
           type="button"
           aria-label="Cerrar notificación"
           onClick={() => onDismiss(toast.id)}
-          className="rounded p-0.5 text-[#6b7280] hover:bg-[#f3f4f6] hover:text-[#1f2937]"
+          className="rounded p-0.5 text-[#4b5563] hover:bg-[#f3f4f6] hover:text-[#111827]"
         >
           <svg
             viewBox="0 0 20 20"
@@ -100,6 +102,7 @@ function ToastCard({ toast, onDismiss }: { toast: ToastItem; onDismiss: (id: num
       </div>
       <div className="mt-2 h-0.5 w-full overflow-hidden bg-[#f3f4f6]">
         <div
+          onAnimationEnd={() => onDismiss(toast.id)}
           className={`anim-toast-progress h-full ${style.bar} ${paused ? "anim-toast-paused" : ""}`}
           style={progressStyle}
         />

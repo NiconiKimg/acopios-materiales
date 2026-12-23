@@ -14,6 +14,7 @@ import {
   formatBytes,
   listarBackups,
   restaurarBackup,
+  seleccionarCarpetaNativa,
 } from "../../lib/backupsApi";
 import {
   type ConfiguracionNegocio,
@@ -26,10 +27,19 @@ import { normalizeServerUrl, setServerUrl } from "../../lib/serverConfig";
 import { APP_SHORTCUTS } from "../../lib/shortcuts";
 import { ConfirmDialog } from "../clientes/ConfirmDialog";
 
+type ConfigTab = "negocio" | "backups" | "conexion" | "preferencias";
+
 interface ConfiguracionViewProps {
   serverStatus: ServerStatus | null;
   onServerUrlChanged?: () => void;
 }
+
+const TABS: ReadonlyArray<{ id: ConfigTab; label: string }> = [
+  { id: "negocio", label: "Negocio" },
+  { id: "backups", label: "Backups" },
+  { id: "conexion", label: "Conexión y actualizaciones" },
+  { id: "preferencias", label: "Preferencias y atajos" },
+];
 
 const TIPO_BACKUP_LABEL: Record<string, string> = {
   AUTOMATICO_DIARIO: "Diario",
@@ -40,6 +50,8 @@ const TIPO_BACKUP_LABEL: Record<string, string> = {
 
 export function ConfiguracionView({ serverStatus, onServerUrlChanged }: ConfiguracionViewProps) {
   const { notify } = useToast();
+  const [tab, setTab] = useState<ConfigTab>("negocio");
+
   const [animacionInicio, setAnimacionInicio] = useState<boolean>(() =>
     getMostrarAnimacionInicio(),
   );
@@ -51,6 +63,7 @@ export function ConfiguracionView({ serverStatus, onServerUrlChanged }: Configur
   const [restoreTarget, setRestoreTarget] = useState<RegistroBackup | null>(null);
   const [restoringBackup, setRestoringBackup] = useState(false);
 
+  const [editingConn, setEditingConn] = useState<boolean>(serverStatus === null);
   const [serverUrlInput, setServerUrlInput] = useState<string>(() => getServerUrl());
   const [testingConn, setTestingConn] = useState(false);
   const [connFeedback, setConnFeedback] = useState<{ ok: boolean; text: string } | null>(null);
@@ -59,6 +72,12 @@ export function ConfiguracionView({ serverStatus, onServerUrlChanged }: Configur
 
   const [checkingUpdates, setCheckingUpdates] = useState(false);
   const [updateState, setUpdateState] = useState<EstadoActualizacion | null>(null);
+
+  useEffect(() => {
+    if (serverStatus === null) {
+      setEditingConn(true);
+    }
+  }, [serverStatus]);
 
   const cargarBackups = useCallback(async () => {
     const res = await listarBackups();
@@ -105,8 +124,20 @@ export function ConfiguracionView({ serverStatus, onServerUrlChanged }: Configur
       return;
     }
     setNegocio(res.data);
-    notify("Datos comerciales y carpeta de backups guardados.", "success");
+    notify("Datos comerciales guardados en el servidor para todas las computadoras.", "success");
     void cargarBackups();
+  }
+
+  async function handleElegirCarpetaBackups() {
+    if (negocio === null) {
+      return;
+    }
+    const chosen = await seleccionarCarpetaNativa(negocio.carpeta_backups);
+    if (chosen !== null) {
+      setNegocio({ ...negocio, carpeta_backups: chosen });
+    } else {
+      notify("Podés escribir la ruta manualmente si estás fuera de Windows.", "info");
+    }
   }
 
   async function handleCrearBackup() {
@@ -180,6 +211,8 @@ export function ConfiguracionView({ serverStatus, onServerUrlChanged }: Configur
       return;
     }
     setServerUrlInput(saved);
+    setEditingConn(false);
+    setConnFeedback(null);
     notify(`Servidor configurado en ${saved}.`, "success");
     onServerUrlChanged?.();
   }
@@ -218,37 +251,68 @@ export function ConfiguracionView({ serverStatus, onServerUrlChanged }: Configur
     );
   }
 
+  const conectado = serverStatus !== null;
+  const activeUrl = getServerUrl();
+
   return (
-    <div className="scroll-stable flex h-full flex-col overflow-y-auto bg-white">
+    <div className="flex h-full flex-col bg-white">
       <header className="border-b border-[#d1d5db] px-6 py-4">
         <h1 className="text-xl font-semibold text-[#111827]">Configuración</h1>
         <p className="text-sm text-[#4b5563]">
-          Datos comerciales, backups, conexión en red local, actualizaciones y preferencias del
-          equipo.
+          Administración del negocio, respaldos, conexión en red local y preferencias del equipo.
         </p>
       </header>
 
-      <div className="grid grid-cols-1 gap-x-10 px-6 lg:grid-cols-2">
-        <div className="divide-y divide-[#d1d5db]">
-          <section className="py-5">
+      <nav
+        aria-label="Secciones de configuración"
+        className="flex flex-wrap border-b border-[#d1d5db] bg-[#f9fafb] px-6"
+      >
+        {TABS.map((t) => {
+          const active = tab === t.id;
+          return (
+            <button
+              key={t.id}
+              type="button"
+              onClick={() => setTab(t.id)}
+              className={`relative flex items-center gap-2 px-4 py-2.5 text-sm font-medium transition-colors ${
+                active ? "text-[#c5171a]" : "text-[#4b5563] hover:text-[#111827]"
+              }`}
+            >
+              {t.label}
+              {t.id === "backups" && backupsData?.alerta_sin_backup_reciente && (
+                <span className="h-2 w-2 rounded-full bg-[#c2410c]" aria-hidden="true" />
+              )}
+              {t.id === "conexion" && !conectado && (
+                <span className="h-2 w-2 rounded-full bg-[#b91c1c]" aria-hidden="true" />
+              )}
+              {active && <span className="absolute right-0 bottom-0 left-0 h-0.5 bg-[#c5171a]" />}
+            </button>
+          );
+        })}
+      </nav>
+
+      <div className="scroll-stable flex-1 overflow-y-auto px-6 py-5">
+        {tab === "negocio" && (
+          <section className="max-w-2xl">
             <h2 className="text-sm font-semibold text-[#111827]">Datos comerciales del negocio</h2>
             <p className="mt-1 text-xs text-[#4b5563]">
-              Se imprimen en los encabezados y pies de los 4 comprobantes PDF.
+              Se guardan en el servidor y se comparten entre todas las computadoras. Se imprimen en
+              los 4 comprobantes PDF.
             </p>
             {negocio === null ? (
-              <p className="mt-3 text-xs text-[#4b5563]">
+              <p className="mt-4 text-sm text-[#4b5563]">
                 Conectate al servidor local para editar los datos comerciales.
               </p>
             ) : (
-              <form onSubmit={(e) => void handleGuardarNegocio(e)} className="mt-3 space-y-3">
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <form onSubmit={(e) => void handleGuardarNegocio(e)} className="mt-5 space-y-4">
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                   <label className="text-xs font-medium text-[#374151]">
                     Nombre comercial
                     <input
                       type="text"
                       value={negocio.nombre_comercial}
                       onChange={(e) => setNegocio({ ...negocio, nombre_comercial: e.target.value })}
-                      className="mt-1 w-full rounded-md border border-[#d1d5db] bg-[#f9fafb] px-3 py-1.5 text-sm text-[#111827] focus:border-[#c5171a] focus:outline-none"
+                      className="mt-1 w-full rounded-md border border-[#d1d5db] bg-[#f9fafb] px-3 py-2 text-sm text-[#111827] focus:border-[#c5171a] focus:outline-none"
                     />
                   </label>
                   <label className="text-xs font-medium text-[#374151]">
@@ -257,7 +321,7 @@ export function ConfiguracionView({ serverStatus, onServerUrlChanged }: Configur
                       type="text"
                       value={negocio.cuit}
                       onChange={(e) => setNegocio({ ...negocio, cuit: e.target.value })}
-                      className="mt-1 w-full rounded-md border border-[#d1d5db] bg-[#f9fafb] px-3 py-1.5 text-sm text-[#111827] focus:border-[#c5171a] focus:outline-none"
+                      className="mt-1 w-full rounded-md border border-[#d1d5db] bg-[#f9fafb] px-3 py-2 text-sm text-[#111827] focus:border-[#c5171a] focus:outline-none"
                     />
                   </label>
                   <label className="text-xs font-medium text-[#374151]">
@@ -266,7 +330,7 @@ export function ConfiguracionView({ serverStatus, onServerUrlChanged }: Configur
                       type="text"
                       value={negocio.direccion}
                       onChange={(e) => setNegocio({ ...negocio, direccion: e.target.value })}
-                      className="mt-1 w-full rounded-md border border-[#d1d5db] bg-[#f9fafb] px-3 py-1.5 text-sm text-[#111827] focus:border-[#c5171a] focus:outline-none"
+                      className="mt-1 w-full rounded-md border border-[#d1d5db] bg-[#f9fafb] px-3 py-2 text-sm text-[#111827] focus:border-[#c5171a] focus:outline-none"
                     />
                   </label>
                   <label className="text-xs font-medium text-[#374151]">
@@ -275,33 +339,50 @@ export function ConfiguracionView({ serverStatus, onServerUrlChanged }: Configur
                       type="text"
                       value={negocio.telefono}
                       onChange={(e) => setNegocio({ ...negocio, telefono: e.target.value })}
-                      className="mt-1 w-full rounded-md border border-[#d1d5db] bg-[#f9fafb] px-3 py-1.5 text-sm text-[#111827] focus:border-[#c5171a] focus:outline-none"
+                      className="mt-1 w-full rounded-md border border-[#d1d5db] bg-[#f9fafb] px-3 py-2 text-sm text-[#111827] focus:border-[#c5171a] focus:outline-none"
                     />
                   </label>
-                  <label className="text-xs font-medium text-[#374151]">
+                  <label className="text-xs font-medium text-[#374151] sm:col-span-2">
                     Email
                     <input
                       type="email"
                       value={negocio.email}
                       onChange={(e) => setNegocio({ ...negocio, email: e.target.value })}
-                      className="mt-1 w-full rounded-md border border-[#d1d5db] bg-[#f9fafb] px-3 py-1.5 text-sm text-[#111827] focus:border-[#c5171a] focus:outline-none"
+                      className="mt-1 w-full rounded-md border border-[#d1d5db] bg-[#f9fafb] px-3 py-2 text-sm text-[#111827] focus:border-[#c5171a] focus:outline-none"
                     />
                   </label>
-                  <label className="text-xs font-medium text-[#374151]">
-                    Carpeta de backups
-                    <input
-                      type="text"
-                      value={negocio.carpeta_backups}
-                      onChange={(e) => setNegocio({ ...negocio, carpeta_backups: e.target.value })}
-                      className="mt-1 w-full rounded-md border border-[#d1d5db] bg-[#f9fafb] px-3 py-1.5 text-sm text-[#111827] focus:border-[#c5171a] focus:outline-none"
-                    />
-                  </label>
+                  <div className="sm:col-span-2">
+                    <label
+                      htmlFor="carpeta-backups-input"
+                      className="text-xs font-medium text-[#374151]"
+                    >
+                      Carpeta de backups (en la PC Principal)
+                    </label>
+                    <div className="mt-1 flex gap-2">
+                      <input
+                        id="carpeta-backups-input"
+                        type="text"
+                        value={negocio.carpeta_backups}
+                        onChange={(e) =>
+                          setNegocio({ ...negocio, carpeta_backups: e.target.value })
+                        }
+                        className="min-w-0 flex-1 rounded-md border border-[#d1d5db] bg-[#f9fafb] px-3 py-2 text-sm text-[#111827] focus:border-[#c5171a] focus:outline-none"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => void handleElegirCarpetaBackups()}
+                        className="btn-tactile shrink-0 rounded-md border border-[#d1d5db] bg-white px-3 py-2 text-xs font-medium text-[#111827] hover:bg-[#f3f4f6]"
+                      >
+                        Elegir carpeta...
+                      </button>
+                    </div>
+                  </div>
                 </div>
-                <div className="flex justify-end pt-1">
+                <div className="flex justify-end pt-2">
                   <button
                     type="submit"
                     disabled={savingNegocio}
-                    className="btn-tactile rounded-md bg-[#c5171a] px-4 py-1.5 text-xs font-medium text-white hover:bg-[#a81215] disabled:opacity-50"
+                    className="btn-tactile rounded-md bg-[#c5171a] px-4 py-2 text-sm font-medium text-white hover:bg-[#a81215] disabled:opacity-50"
                   >
                     {savingNegocio ? "Guardando..." : "Guardar datos comerciales"}
                   </button>
@@ -309,9 +390,11 @@ export function ConfiguracionView({ serverStatus, onServerUrlChanged }: Configur
               </form>
             )}
           </section>
+        )}
 
-          <section className="py-5">
-            <div className="flex flex-wrap items-center justify-between gap-2">
+        {tab === "backups" && (
+          <section className="max-w-4xl">
+            <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
                 <h2 className="text-sm font-semibold text-[#111827]">Backups y recuperación</h2>
                 <p className="mt-0.5 text-xs text-[#4b5563]">
@@ -320,242 +403,302 @@ export function ConfiguracionView({ serverStatus, onServerUrlChanged }: Configur
               </div>
               <button
                 type="button"
-                disabled={creatingBackup || serverStatus === null}
+                disabled={creatingBackup || !conectado}
                 onClick={() => void handleCrearBackup()}
-                className="btn-tactile rounded-md border border-[#d1d5db] bg-white px-3 py-1.5 text-xs font-medium text-[#111827] hover:bg-[#f3f4f6] disabled:opacity-40"
+                className="btn-tactile rounded-md bg-[#c5171a] px-3.5 py-2 text-xs font-medium text-white hover:bg-[#a81215] disabled:opacity-40"
               >
                 {creatingBackup ? "Generando..." : "Crear backup ahora"}
               </button>
             </div>
 
             {backupsData?.alerta_sin_backup_reciente && (
-              <p className="mt-3 rounded border border-[#fed7aa] bg-[#ffedd5] px-3 py-2 text-xs text-[#9a3412]">
+              <p className="mt-4 rounded-md border border-[#fed7aa] bg-[#ffedd5] px-3.5 py-2.5 text-xs font-medium text-[#9a3412]">
                 No se registró un backup válido en las últimas 24 horas. Generá una copia manual.
               </p>
             )}
 
             {backupsData !== null && (
-              <p className="mt-2 truncate text-xs text-[#4b5563]">
+              <p className="mt-3 text-xs text-[#4b5563]">
                 Carpeta activa:{" "}
                 <span className="font-medium text-[#111827]">{backupsData.carpeta_backups}</span>
               </p>
             )}
 
             {backupsData === null ? (
-              <p className="mt-3 text-xs text-[#4b5563]">
+              <p className="mt-4 text-sm text-[#4b5563]">
                 Conectate al servidor para administrar los backups.
               </p>
             ) : backupsData.items.length === 0 ? (
-              <p className="mt-3 text-xs text-[#4b5563]">Todavía no hay backups registrados.</p>
+              <p className="mt-4 text-sm text-[#4b5563]">Todavía no hay backups registrados.</p>
             ) : (
-              <ul className="mt-3 max-h-56 divide-y divide-[#d1d5db] overflow-y-auto border-t border-b border-[#d1d5db]">
-                {backupsData.items.slice(0, 8).map((item) => (
-                  <li
-                    key={item.id}
-                    className="flex flex-wrap items-center justify-between gap-2 py-2 text-xs"
-                  >
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-center gap-2">
+              <table className="mt-4 w-full text-left text-sm">
+                <thead className="border-b border-[#d1d5db] text-xs font-semibold text-[#374151]">
+                  <tr>
+                    <th className="py-2.5 pr-3">Fecha y hora</th>
+                    <th className="py-2.5 pr-3">Tipo</th>
+                    <th className="py-2.5 pr-3">Esquema</th>
+                    <th className="py-2.5 pr-3 text-right">Tamaño</th>
+                    <th className="py-2.5 pr-3">Estado</th>
+                    <th className="py-2.5 text-right">Acciones</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[#d1d5db]">
+                  {backupsData.items.map((item) => (
+                    <tr key={item.id} className="transition-colors hover:bg-[#e5e7eb]/60">
+                      <td className="py-2.5 pr-3 text-xs tabular-nums text-[#374151]">
+                        {formatFechaHora(item.fecha_hora)}
+                      </td>
+                      <td className="py-2.5 pr-3 text-xs font-medium text-[#111827]">
+                        {TIPO_BACKUP_LABEL[item.tipo] ?? item.tipo}
+                      </td>
+                      <td className="py-2.5 pr-3 text-xs tabular-nums text-[#4b5563]">
+                        {item.version_esquema}
+                      </td>
+                      <td className="py-2.5 pr-3 text-right text-xs tabular-nums text-[#374151]">
+                        {formatBytes(item.tamano_bytes)}
+                      </td>
+                      <td className="py-2.5 pr-3">
                         <StatusBadge value={item.estado === "OK" ? "ACTIVO" : "ANULADO"} />
-                        <span className="font-medium text-[#111827]">
-                          {TIPO_BACKUP_LABEL[item.tipo] ?? item.tipo}
-                        </span>
-                        <span className="tabular-nums text-[#4b5563]">
-                          {formatFechaHora(item.fecha_hora)}
-                        </span>
-                      </div>
-                      <p className="mt-0.5 truncate text-[#4b5563]">
-                        {formatBytes(item.tamano_bytes)} | Esquema {item.version_esquema}
-                        {item.detalle_error !== null ? ` | ${item.detalle_error}` : ""}
-                      </p>
-                    </div>
-                    {item.estado === "OK" && (
-                      <div className="flex shrink-0 items-center gap-3 pr-2">
-                        <button
-                          type="button"
-                          onClick={() => void handleExportarBackup(item)}
-                          className="font-medium text-[#374151] hover:text-[#111827]"
-                        >
-                          Exportar
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setRestoreTarget(item)}
-                          className="font-medium text-[#b91c1c] hover:underline"
-                        >
-                          Restaurar
-                        </button>
-                      </div>
-                    )}
-                  </li>
-                ))}
-              </ul>
+                      </td>
+                      <td className="py-2.5 text-right whitespace-nowrap">
+                        {item.estado === "OK" ? (
+                          <>
+                            <button
+                              type="button"
+                              onClick={() => void handleExportarBackup(item)}
+                              className="mr-3 text-xs font-medium text-[#374151] hover:text-[#111827]"
+                            >
+                              Exportar
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setRestoreTarget(item)}
+                              className="text-xs font-medium text-[#b91c1c] hover:underline"
+                            >
+                              Restaurar
+                            </button>
+                          </>
+                        ) : (
+                          <span className="text-xs text-[#b91c1c]">
+                            {item.detalle_error ?? "Error"}
+                          </span>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
             )}
           </section>
+        )}
 
-          <section className="py-5">
-            <h2 className="text-sm font-semibold text-[#111827]">Apariencia e inicio</h2>
-            <div className="mt-3 flex items-center justify-between gap-4">
-              <label htmlFor="toggle-splash" className="cursor-pointer text-sm text-[#111827]">
-                Mostrar animación de inicio al abrir la aplicación
-              </label>
-              <input
-                id="toggle-splash"
-                type="checkbox"
-                checked={animacionInicio}
-                onChange={(e) => handleToggleAnimacion(e.target.checked)}
-                className="h-4 w-4 accent-[#c5171a]"
-              />
-            </div>
-          </section>
-        </div>
+        {tab === "conexion" && (
+          <div className="max-w-2xl divide-y divide-[#d1d5db]">
+            <section className="pb-6">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <h2 className="text-sm font-semibold text-[#111827]">Conexión y red local</h2>
+                  <p className="mt-0.5 text-xs text-[#4b5563]">
+                    Dirección de la PC Principal que aloja pedemonte-server.
+                  </p>
+                </div>
+                <StatusBadge value={conectado ? "CONFIRMADO" : "ANULADO"} />
+              </div>
 
-        <div className="divide-y divide-[#d1d5db]">
-          <section className="py-5">
-            <h2 className="text-sm font-semibold text-[#111827]">Conexión y red local</h2>
-            <p className="mt-1 text-xs text-[#4b5563]">
-              Dirección de la PC Principal que aloja pedemonte-server.
-            </p>
-            <div className="mt-3 flex flex-wrap gap-2">
-              <input
-                type="text"
-                aria-label="Dirección del servidor"
-                value={serverUrlInput}
-                onChange={(e) => setServerUrlInput(e.target.value)}
-                placeholder="http://192.168.1.10:3030"
-                className="min-w-[200px] flex-1 rounded-md border border-[#d1d5db] bg-[#f9fafb] px-3 py-1.5 text-sm text-[#111827] focus:border-[#c5171a] focus:outline-none"
-              />
-              <button
-                type="button"
-                disabled={testingConn}
-                onClick={() => void handleProbarConexion()}
-                className="btn-tactile rounded-md border border-[#d1d5db] bg-white px-3 py-1.5 text-xs font-medium text-[#111827] hover:bg-[#f3f4f6] disabled:opacity-50"
+              <div
+                className={`mt-4 flex flex-wrap items-center justify-between gap-3 rounded-md border px-4 py-3 text-sm ${
+                  conectado
+                    ? "border-[#bbf7d0] bg-[#f0fdf4] text-[#14532d]"
+                    : "border-[#fecaca] bg-[#fef2f2] text-[#7f1d1d]"
+                }`}
               >
-                {testingConn ? "Probando..." : "Probar conexión"}
-              </button>
-              <button
-                type="button"
-                onClick={handleGuardarConexion}
-                className="btn-tactile rounded-md bg-[#c5171a] px-3 py-1.5 text-xs font-medium text-white hover:bg-[#a81215]"
-              >
-                Guardar
-              </button>
-            </div>
-            <div className="mt-2 flex items-center justify-between gap-3">
-              <button
-                type="button"
-                disabled={searchingLan}
-                onClick={() => void handleBuscarLan()}
-                className="text-xs font-medium text-[#c5171a] hover:underline disabled:opacity-50"
-              >
-                {searchingLan ? "Buscando en red local..." : "Buscar servidor en red local"}
-              </button>
-            </div>
-            {connFeedback !== null && (
-              <p
-                className={`mt-2 text-xs font-medium ${connFeedback.ok ? "text-[#15803d]" : "text-[#b91c1c]"}`}
-              >
-                {connFeedback.text}
-              </p>
-            )}
-            {foundServers.length > 0 && (
-              <ul className="mt-2 divide-y divide-[#d1d5db] rounded border border-[#d1d5db] bg-[#f9fafb]">
-                {foundServers.map((srv) => (
-                  <li
-                    key={srv.url}
-                    className="flex items-center justify-between gap-2 px-3 py-2 text-xs"
+                <div className="min-w-0">
+                  <p className="font-semibold">
+                    {conectado ? "Conectado al servidor" : "Sin conexión con el servidor"}
+                  </p>
+                  <p className="mt-0.5 text-xs tabular-nums">
+                    {activeUrl}
+                    {conectado && serverStatus !== null
+                      ? ` | Servidor v${serverStatus.app_version} | Esquema ${serverStatus.schema_version} | Cliente v${CLIENT_VERSION}`
+                      : ` | Cliente v${CLIENT_VERSION}`}
+                  </p>
+                </div>
+                {conectado && !editingConn && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setServerUrlInput(activeUrl);
+                      setEditingConn(true);
+                    }}
+                    className="btn-tactile shrink-0 rounded-md border border-[#86efac] bg-white px-3 py-1.5 text-xs font-medium text-[#15803d] hover:bg-[#dcfce7]"
                   >
-                    <div>
-                      <p className="font-medium text-[#111827]">{srv.hostname}</p>
-                      <p className="tabular-nums text-[#4b5563]">
-                        {srv.url} | v{srv.app_version}
-                      </p>
-                    </div>
+                    Configurar conexión
+                  </button>
+                )}
+              </div>
+
+              {(editingConn || !conectado) && (
+                <div className="mt-4 space-y-3 border-t border-[#e5e7eb] pt-4">
+                  <div className="flex flex-wrap gap-2">
+                    <input
+                      type="text"
+                      aria-label="Dirección del servidor"
+                      value={serverUrlInput}
+                      onChange={(e) => setServerUrlInput(e.target.value)}
+                      placeholder="http://192.168.1.10:3030"
+                      className="min-w-[220px] flex-1 rounded-md border border-[#d1d5db] bg-[#f9fafb] px-3 py-2 text-sm text-[#111827] focus:border-[#c5171a] focus:outline-none"
+                    />
                     <button
                       type="button"
-                      onClick={() => {
-                        setServerUrlInput(srv.url);
-                        const saved = setServerUrl(srv.url);
-                        if (saved !== null) {
-                          notify(`Conectado a ${srv.hostname} (${saved}).`, "success");
-                          onServerUrlChanged?.();
-                        }
-                      }}
-                      className="rounded border border-[#d1d5db] bg-white px-2.5 py-1 font-medium text-[#c5171a] hover:bg-[#fef2f2]"
+                      disabled={testingConn}
+                      onClick={() => void handleProbarConexion()}
+                      className="btn-tactile rounded-md border border-[#d1d5db] bg-white px-3 py-2 text-xs font-medium text-[#111827] hover:bg-[#f3f4f6] disabled:opacity-50"
                     >
-                      Usar
+                      {testingConn ? "Probando..." : "Probar conexión"}
                     </button>
+                    <button
+                      type="button"
+                      onClick={handleGuardarConexion}
+                      className="btn-tactile rounded-md bg-[#c5171a] px-3 py-2 text-xs font-medium text-white hover:bg-[#a81215]"
+                    >
+                      Guardar
+                    </button>
+                    {conectado && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setServerUrlInput(activeUrl);
+                          setEditingConn(false);
+                          setConnFeedback(null);
+                        }}
+                        className="rounded-md px-3 py-2 text-xs font-medium text-[#4b5563] hover:text-[#111827]"
+                      >
+                        Cancelar
+                      </button>
+                    )}
+                  </div>
+
+                  <button
+                    type="button"
+                    disabled={searchingLan}
+                    onClick={() => void handleBuscarLan()}
+                    className="text-xs font-medium text-[#c5171a] hover:underline disabled:opacity-50"
+                  >
+                    {searchingLan ? "Buscando en red local..." : "Buscar servidor en red local"}
+                  </button>
+
+                  {connFeedback !== null && (
+                    <p
+                      className={`text-xs font-medium ${connFeedback.ok ? "text-[#15803d]" : "text-[#b91c1c]"}`}
+                    >
+                      {connFeedback.text}
+                    </p>
+                  )}
+
+                  {foundServers.length > 0 && (
+                    <ul className="divide-y divide-[#d1d5db] rounded-md border border-[#d1d5db] bg-[#f9fafb]">
+                      {foundServers.map((srv) => (
+                        <li
+                          key={srv.url}
+                          className="flex items-center justify-between gap-2 px-3 py-2 text-xs"
+                        >
+                          <div>
+                            <p className="font-medium text-[#111827]">{srv.hostname}</p>
+                            <p className="tabular-nums text-[#4b5563]">
+                              {srv.url} | v{srv.app_version}
+                            </p>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setServerUrlInput(srv.url);
+                              const saved = setServerUrl(srv.url);
+                              if (saved !== null) {
+                                setEditingConn(false);
+                                notify(`Conectado a ${srv.hostname} (${saved}).`, "success");
+                                onServerUrlChanged?.();
+                              }
+                            }}
+                            className="rounded border border-[#d1d5db] bg-white px-2.5 py-1 font-medium text-[#c5171a] hover:bg-[#fef2f2]"
+                          >
+                            Usar
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+              )}
+            </section>
+
+            <section className="pt-6">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <h2 className="text-sm font-semibold text-[#111827]">Actualizaciones</h2>
+                  <p className="mt-0.5 text-xs text-[#4b5563]">
+                    Consulta el servidor local o GitHub Releases sin bloquear el trabajo sin
+                    Internet.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  disabled={checkingUpdates}
+                  onClick={() => void handleBuscarActualizaciones()}
+                  className="btn-tactile shrink-0 rounded-md border border-[#d1d5db] bg-white px-3.5 py-2 text-xs font-medium text-[#111827] hover:bg-[#f3f4f6] disabled:opacity-50"
+                >
+                  {checkingUpdates ? "Consultando..." : "Buscar actualizaciones"}
+                </button>
+              </div>
+              {updateState !== null && (
+                <p
+                  className={`mt-3 text-xs font-medium ${updateState.hayActualizacion ? "text-[#1d4ed8]" : "text-[#4b5563]"}`}
+                >
+                  {updateState.mensaje}
+                </p>
+              )}
+            </section>
+          </div>
+        )}
+
+        {tab === "preferencias" && (
+          <div className="max-w-2xl divide-y divide-[#d1d5db]">
+            <section className="pb-6">
+              <h2 className="text-sm font-semibold text-[#111827]">Apariencia e inicio</h2>
+              <div className="mt-3 flex items-center justify-between gap-4">
+                <label htmlFor="toggle-splash" className="cursor-pointer text-sm text-[#111827]">
+                  Mostrar animación de inicio al abrir la aplicación
+                </label>
+                <input
+                  id="toggle-splash"
+                  type="checkbox"
+                  checked={animacionInicio}
+                  onChange={(e) => handleToggleAnimacion(e.target.checked)}
+                  className="h-4 w-4 accent-[#c5171a]"
+                />
+              </div>
+            </section>
+
+            <section className="pt-6">
+              <h2 className="text-sm font-semibold text-[#111827]">Atajos de teclado</h2>
+              <p className="mt-1 text-xs text-[#4b5563]">
+                Atajos disponibles en toda la aplicación para moverse y operar más rápido.
+              </p>
+              <ul className="mt-3 divide-y divide-[#d1d5db] border-t border-b border-[#d1d5db]">
+                {APP_SHORTCUTS.map((shortcut) => (
+                  <li
+                    key={shortcut.id}
+                    className="flex items-center justify-between gap-4 py-2.5 text-sm"
+                  >
+                    <span className="text-[#111827]">{shortcut.description}</span>
+                    <kbd className="shrink-0 rounded border border-[#d1d5db] bg-[#f3f4f6] px-2 py-0.5 font-sans text-xs font-medium text-[#374151]">
+                      {shortcut.keys}
+                    </kbd>
                   </li>
                 ))}
               </ul>
-            )}
-
-            <dl className="mt-4 space-y-1.5 border-t border-[#e5e7eb] pt-3 text-xs">
-              <div className="flex justify-between gap-4">
-                <dt className="text-[#4b5563]">Versión del cliente</dt>
-                <dd className="tabular-nums font-medium text-[#111827]">v{CLIENT_VERSION}</dd>
-              </div>
-              <div className="flex justify-between gap-4">
-                <dt className="text-[#4b5563]">Versión del servidor</dt>
-                <dd className="tabular-nums font-medium text-[#111827]">
-                  {serverStatus !== null ? `v${serverStatus.app_version}` : "Sin conexión"}
-                </dd>
-              </div>
-              <div className="flex justify-between gap-4">
-                <dt className="text-[#4b5563]">Esquema de base de datos</dt>
-                <dd className="font-medium text-[#111827]">
-                  {serverStatus !== null ? serverStatus.schema_version : "-"}
-                </dd>
-              </div>
-            </dl>
-          </section>
-
-          <section className="py-5">
-            <div className="flex items-center justify-between gap-3">
-              <div>
-                <h2 className="text-sm font-semibold text-[#111827]">Actualizaciones</h2>
-                <p className="mt-0.5 text-xs text-[#4b5563]">
-                  Consulta el servidor local o GitHub Releases sin bloquear el trabajo sin Internet.
-                </p>
-              </div>
-              <button
-                type="button"
-                disabled={checkingUpdates}
-                onClick={() => void handleBuscarActualizaciones()}
-                className="btn-tactile shrink-0 rounded-md border border-[#d1d5db] bg-white px-3 py-1.5 text-xs font-medium text-[#111827] hover:bg-[#f3f4f6] disabled:opacity-50"
-              >
-                {checkingUpdates ? "Consultando..." : "Buscar actualizaciones"}
-              </button>
-            </div>
-            {updateState !== null && (
-              <p
-                className={`mt-2.5 text-xs font-medium ${updateState.hayActualizacion ? "text-[#1d4ed8]" : "text-[#4b5563]"}`}
-              >
-                {updateState.mensaje}
-              </p>
-            )}
-          </section>
-
-          <section className="py-5">
-            <h2 className="text-sm font-semibold text-[#111827]">Atajos de teclado</h2>
-            <p className="mt-1 text-xs text-[#4b5563]">
-              Atajos disponibles en toda la aplicación para moverse y operar más rápido.
-            </p>
-            <ul className="mt-3 divide-y divide-[#d1d5db] border-t border-b border-[#d1d5db]">
-              {APP_SHORTCUTS.map((shortcut) => (
-                <li
-                  key={shortcut.id}
-                  className="flex items-center justify-between gap-4 py-2 text-sm"
-                >
-                  <span className="text-[#111827]">{shortcut.description}</span>
-                  <kbd className="shrink-0 rounded border border-[#d1d5db] bg-[#f3f4f6] px-2 py-0.5 font-sans text-xs font-medium text-[#374151]">
-                    {shortcut.keys}
-                  </kbd>
-                </li>
-              ))}
-            </ul>
-          </section>
-        </div>
+            </section>
+          </div>
+        )}
       </div>
 
       {restoreTarget !== null && (

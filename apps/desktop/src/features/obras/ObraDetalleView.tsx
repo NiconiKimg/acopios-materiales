@@ -10,7 +10,11 @@ import {
   formatMonedaArs,
   formatQtyMilli,
 } from "../../lib/formatters";
-import { buildWhatsAppUrl, formatearMensajeResumenObra } from "../../lib/whatsapp";
+import {
+  abrirWhatsAppUrl,
+  buildWhatsAppUrl,
+  formatearMensajeResumenObra,
+} from "../../lib/whatsapp";
 import {
   type Acopio,
   type EntidadOperacion,
@@ -166,8 +170,17 @@ export function ObraDetalleView({
       notify("El cliente no tiene teléfono válido. Mensaje copiado al portapapeles.", "warning");
       return;
     }
-    window.open(url, "_blank", "noopener,noreferrer");
-    notify("Abriendo WhatsApp con el resumen de cuenta.", "info");
+    void abrirWhatsAppUrl(url).then((opened) => {
+      if (!opened) {
+        void copyToClipboard(mensaje);
+        notify(
+          "No se pudo abrir WhatsApp automáticamente. Mensaje copiado al portapapeles.",
+          "warning",
+        );
+      } else {
+        notify("Abriendo WhatsApp con el resumen de cuenta.", "info");
+      }
+    });
   }
 
   if (loading && resumen === null) {

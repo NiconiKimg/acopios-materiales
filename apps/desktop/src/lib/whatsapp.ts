@@ -76,3 +76,24 @@ export function buildWhatsAppUrl(telefono: string, mensaje: string): string | nu
   }
   return `https://wa.me/${normalized}?text=${encodeURIComponent(mensaje)}`;
 }
+
+interface TauriInternalsWindow {
+  __TAURI_INTERNALS__?: {
+    invoke?: (cmd: string, args?: Record<string, unknown>) => Promise<unknown>;
+  };
+}
+
+export async function abrirWhatsAppUrl(url: string): Promise<boolean> {
+  const tauriWin = window as unknown as TauriInternalsWindow;
+  const invoke = tauriWin.__TAURI_INTERNALS__?.invoke;
+  if (typeof invoke === "function") {
+    try {
+      await invoke("abrir_url_externa", { url });
+      return true;
+    } catch {
+      return false;
+    }
+  }
+  window.open(url, "_blank", "noopener,noreferrer");
+  return true;
+}

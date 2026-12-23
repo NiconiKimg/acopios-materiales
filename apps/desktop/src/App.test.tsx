@@ -36,7 +36,8 @@ describe("App", () => {
     expect(screen.queryByText(/Servidor v0\.1\.0/)).not.toBeInTheDocument();
 
     fireEvent.keyDown(window, { key: "6", altKey: true });
-    expect(await screen.findByText("v0.1.0")).toBeInTheDocument();
+    fireEvent.click(await screen.findByRole("button", { name: "Conexión y actualizaciones" }));
+    expect(await screen.findByText(/Servidor v0\.1\.0/)).toBeInTheDocument();
   });
 
   it("advierte cuando la versión del cliente es incompatible", async () => {
@@ -51,6 +52,7 @@ describe("App", () => {
     render(<App />);
 
     fireEvent.keyDown(window, { key: "6", altKey: true });
+    fireEvent.click(await screen.findByRole("button", { name: "Preferencias y atajos" }));
     expect(await screen.findByRole("heading", { name: "Atajos de teclado" })).toBeInTheDocument();
     expect(screen.getByText("Ctrl + K")).toBeInTheDocument();
     expect(screen.getByText("Ctrl + R")).toBeInTheDocument();

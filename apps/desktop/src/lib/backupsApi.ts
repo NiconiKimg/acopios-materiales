@@ -249,27 +249,47 @@ export async function descubrirServidoresLan(): Promise<ApiResult<ServidorLan[]>
   }
 }
 
-async function fetchLatestManifest(
-  url: string,
-  timeoutMs = 3500,
-): Promise<{ version: string; notes: string | null } | null> {
+export async function seleccionarCarpetaNativa(inicial?: string): Promise<string | null> {
+  const tauriWin = window as unknown as TauriInternalsWindow;
+  const invoke = tauriWin.__TAURI_INTERNALS__?.invoke;
+  if (typeof invoke !== "function") {
+    return null;
+  }
+  try {
+    const raw = await invoke("seleccionar_carpeta", { inicial: inicial ?? null });
+    return typeof raw === "string" && raw.trim().length > 0 ? raw.trim() : null;
+  } catch {
+    return null;
+  }
+}
+
+type ManifestResult =
+  | { kind: "ok"; version: string; notes: string | null }
+  | { kind: "not_found" }
+  | { kind: "offline" };
+
+async function fetchLatestManifest(url: string, timeoutMs = 3500): Promise<ManifestResult> {
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
   try {
     const res = await fetch(url, { signal: controller.signal });
+    if (res.status === 404) {
+      return { kind: "not_found" };
+    }
     if (!res.ok) {
-      return null;
+      return { kind: "offline" };
     }
     const raw: unknown = await res.json().catch(() => null);
     if (!isRecord(raw) || !isString(raw.version)) {
-      return null;
+      return { kind: "not_found" };
     }
     return {
+      kind: "ok",
       version: raw.version.replace(/^v/i, ""),
       notes: isString(raw.notes) ? raw.notes : null,
     };
   } catch {
-    return null;
+    return { kind: "offline" };
   } finally {
     clearTimeout(timeoutId);
   }
@@ -280,7 +300,7 @@ export async function buscarActualizaciones(
 ): Promise<EstadoActualizacion> {
   const normalizedUrl = serverUrl.replace(/\/+$/, "");
   const localManifest = await fetchLatestManifest(`${normalizedUrl}/updates/latest.json`, 2500);
-  if (localManifest !== null) {
+  if (localManifest.kind === "ok") {
     const upToDate = isClientCompatible(CLIENT_VERSION, localManifest.version);
     if (upToDate === false) {
       return {
@@ -301,7 +321,7 @@ export async function buscarActualizaciones(
   }
 
   const ghManifest = await fetchLatestManifest(GITHUB_LATEST_URL, 3500);
-  if (ghManifest !== null) {
+  if (ghManifest.kind === "ok") {
     const upToDate = isClientCompatible(CLIENT_VERSION, ghManifest.version);
     if (upToDate === false) {
       return {
@@ -321,12 +341,22 @@ export async function buscarActualizaciones(
     };
   }
 
+  if (ghManifest.kind === "not_found") {
+    return {
+      hayActualizacion: false,
+      versionDisponible: null,
+      origen: "github",
+      notas: null,
+      mensaje: `El sistema está al día (v${CLIENT_VERSION}). No hay versiones más nuevas publicadas.`,
+    };
+  }
+
   return {
     hayActualizacion: false,
     versionDisponible: null,
     origen: null,
     notas: null,
-    mensaje: "Sin conexión para consultar actualizaciones en este momento.",
+    mensaje: "Sin conexión a Internet para consultar actualizaciones en este momento.",
   };
 }
 

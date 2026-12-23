@@ -149,6 +149,7 @@ export interface DetalleCompletoEntrega {
   entrega: Entrega;
   obra_nombre: string;
   cliente_nombre: string;
+  cliente_telefono: string;
   detalles: DetalleEntrega[];
   entregas_directas: EntregaDirecta[];
 }
@@ -846,6 +847,7 @@ export function obtenerEntrega(
         entrega,
         obra_nombre: raw.obra_nombre,
         cliente_nombre: raw.cliente_nombre,
+        cliente_telefono: isString(raw.cliente_telefono) ? raw.cliente_telefono : "",
         detalles,
         entregas_directas,
       };

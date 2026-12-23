@@ -96,12 +96,81 @@ fn resolve_hostname(computer_name: Option<String>, hostname: Option<String>) -> 
         .unwrap_or_else(|| "equipo-desconocido".to_owned())
 }
 
+#[tauri::command]
+fn seleccionar_carpeta(inicial: Option<String>) -> Option<String> {
+    #[cfg(target_os = "windows")]
+    {
+        use std::os::windows::process::CommandExt;
+        use std::process::Command;
+
+        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+        let initial_path = inicial
+            .as_deref()
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .unwrap_or("")
+            .replace('\'', "''");
+
+        let script = format!(
+            "Add-Type -AssemblyName System.Windows.Forms; \
+             $d = New-Object System.Windows.Forms.FolderBrowserDialog; \
+             $d.Description = 'Seleccioná la carpeta de backups'; \
+             $d.ShowNewFolderButton = $true; \
+             if ('{initial_path}' -ne '' -and (Test-Path '{initial_path}')) {{ $d.SelectedPath = '{initial_path}' }}; \
+             if ($d.ShowDialog() -eq [System.Windows.Forms.DialogResult]::OK) {{ Write-Output $d.SelectedPath }}"
+        );
+
+        let output = Command::new("powershell.exe")
+            .args(["-NoProfile", "-STA", "-Command", &script])
+            .creation_flags(CREATE_NO_WINDOW)
+            .output()
+            .ok()?;
+        if !output.status.success() {
+            return None;
+        }
+        let selected = String::from_utf8_lossy(&output.stdout).trim().to_owned();
+        if selected.is_empty() {
+            None
+        } else {
+            Some(selected)
+        }
+    }
+    #[cfg(not(target_os = "windows"))]
+    {
+        let _ = inicial;
+        None
+    }
+}
+
+#[tauri::command]
+fn abrir_url_externa(url: String) -> Result<(), String> {
+    let trimmed = url.trim();
+    if !trimmed.starts_with("https://wa.me/") {
+        return Err("Solo se permite abrir enlaces de WhatsApp (https://wa.me/).".to_owned());
+    }
+    #[cfg(target_os = "windows")]
+    {
+        use std::process::Command;
+        Command::new("explorer.exe")
+            .arg(trimmed)
+            .spawn()
+            .map_err(|err| format!("No se pudo abrir WhatsApp: {err}"))?;
+        Ok(())
+    }
+    #[cfg(not(target_os = "windows"))]
+    {
+        Err("Apertura externa no soportada en este sistema operativo.".to_owned())
+    }
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let result = tauri::Builder::default()
         .invoke_handler(tauri::generate_handler![
             obtener_equipo,
-            descubrir_servidores_lan
+            descubrir_servidores_lan,
+            seleccionar_carpeta,
+            abrir_url_externa
         ])
         .run(tauri::generate_context!());
 
