@@ -29,6 +29,7 @@ pub async fn init_pool(database_url: &str) -> Result<SqlitePool, DbError> {
         .await?;
 
     sqlx::migrate!("./migrations").run(&pool).await?;
+    sqlx::query("PRAGMA optimize;").execute(&pool).await?;
     Ok(pool)
 }
 

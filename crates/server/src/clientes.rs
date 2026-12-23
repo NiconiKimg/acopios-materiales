@@ -8,6 +8,7 @@ use sqlx::{FromRow, SqlitePool};
 use crate::error::ApiError;
 use crate::http::AppState;
 use crate::obras::{ObraResponse, listar_obras_de_cliente_pool};
+use crate::search::{normalize_query, sql_norm};
 
 const DEFAULT_PAGE_SIZE: i64 = 20;
 const MAX_PAGE_SIZE: i64 = 100;
@@ -16,6 +17,7 @@ const MAX_PAGE_SIZE: i64 = 100;
 pub struct ListarClientesQuery {
     pub q: Option<String>,
     pub incluir_inactivos: Option<bool>,
+    pub sort: Option<String>,
     pub page: Option<u32>,
     pub page_size: Option<u32>,
 }
@@ -97,27 +99,52 @@ pub async fn listar_clientes(
     let pattern = query
         .q
         .as_deref()
-        .map(str::trim)
+        .map(normalize_query)
         .filter(|s| !s.is_empty())
         .map(|s| format!("%{s}%"));
 
-    let total: i64 = sqlx::query_scalar(
-        "SELECT COUNT(*)
-         FROM clientes c
-         WHERE (?1 = 1 OR c.activo = 1)
+    let norm_nombre = sql_norm("c.nombre_razon_social");
+    let norm_apellido = sql_norm("COALESCE(c.apellido, '')");
+    let norm_full_ap = sql_norm("COALESCE(c.apellido, '') || ' ' || c.nombre_razon_social");
+    let norm_full_nom = sql_norm("c.nombre_razon_social || ' ' || COALESCE(c.apellido, '')");
+    let where_sql = format!(
+        "WHERE (?1 = 1 OR c.activo = 1)
            AND (
                ?2 IS NULL
-               OR c.nombre_razon_social LIKE ?2
-               OR COALESCE(c.apellido, '') LIKE ?2
-               OR c.dni_cuit LIKE ?2
-           )",
-    )
-    .bind(i64::from(incluir_inactivos))
-    .bind(pattern.as_deref())
-    .fetch_one(state.pool())
-    .await?;
+               OR {norm_nombre} LIKE ?2
+               OR {norm_apellido} LIKE ?2
+               OR {norm_full_ap} LIKE ?2
+               OR {norm_full_nom} LIKE ?2
+               OR lower(c.dni_cuit) LIKE ?2
+           )"
+    );
 
-    let rows: Vec<ClienteRow> = sqlx::query_as(
+    let count_sql = format!("SELECT COUNT(*) FROM clientes c {where_sql}");
+    let total: i64 = sqlx::query_scalar(&count_sql)
+        .bind(i64::from(incluir_inactivos))
+        .bind(pattern.as_deref())
+        .fetch_one(state.pool())
+        .await?;
+
+    let order_clause = match query
+        .sort
+        .as_deref()
+        .map(|s| s.trim().to_ascii_lowercase())
+        .as_deref()
+    {
+        Some("reciente") => "c.activo DESC, c.creado_en DESC, c.id DESC",
+        Some("alfabetico") => {
+            "c.activo DESC, COALESCE(c.apellido, c.nombre_razon_social) ASC, c.nombre_razon_social ASC"
+        }
+        Some("mas_obras") => {
+            "c.activo DESC, cantidad_obras DESC, COALESCE(c.apellido, c.nombre_razon_social) ASC"
+        }
+        _ => {
+            "c.activo DESC, COALESCE(ultima_actividad, c.actualizado_en, c.creado_en) DESC, c.id DESC"
+        }
+    };
+
+    let data_sql = format!(
         "SELECT
              c.id,
              c.nombre_razon_social,
@@ -127,25 +154,27 @@ pub async fn listar_clientes(
              c.observaciones,
              c.activo,
              (SELECT COUNT(*) FROM obras o WHERE o.cliente_id = c.id) AS cantidad_obras,
+             (
+                 SELECT MAX(m.fecha)
+                 FROM movimientos m
+                 INNER JOIN obras o2 ON o2.id = m.obra_id
+                 WHERE o2.cliente_id = c.id
+             ) AS ultima_actividad,
              c.creado_en,
              c.actualizado_en
          FROM clientes c
-         WHERE (?1 = 1 OR c.activo = 1)
-           AND (
-               ?2 IS NULL
-               OR c.nombre_razon_social LIKE ?2
-               OR COALESCE(c.apellido, '') LIKE ?2
-               OR c.dni_cuit LIKE ?2
-           )
-         ORDER BY c.activo DESC, COALESCE(c.apellido, c.nombre_razon_social) ASC, c.nombre_razon_social ASC
-         LIMIT ?3 OFFSET ?4",
-    )
-    .bind(i64::from(incluir_inactivos))
-    .bind(pattern.as_deref())
-    .bind(page_size)
-    .bind(offset)
-    .fetch_all(state.pool())
-    .await?;
+         {where_sql}
+         ORDER BY {order_clause}
+         LIMIT ?3 OFFSET ?4"
+    );
+
+    let rows: Vec<ClienteRow> = sqlx::query_as(&data_sql)
+        .bind(i64::from(incluir_inactivos))
+        .bind(pattern.as_deref())
+        .bind(page_size)
+        .bind(offset)
+        .fetch_all(state.pool())
+        .await?;
 
     Ok(Json(ClientesPaginados {
         items: rows.into_iter().map(ClienteResumen::from).collect(),

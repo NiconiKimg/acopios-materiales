@@ -124,7 +124,7 @@ async fn inicializa_sqlite_wal_tablas_y_endpoints_de_estado() {
         assert_eq!(payload.status, "ok");
         assert_eq!(payload.app_version, APP_VERSION);
         assert_eq!(payload.min_client_version, MIN_CLIENT_VERSION);
-        assert_eq!(payload.schema_version, "0002");
+        assert_eq!(payload.schema_version, "0003");
     }
 
     pool.close().await;

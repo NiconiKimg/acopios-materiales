@@ -73,7 +73,9 @@ pub fn build_router(state: AppState) -> Router {
             "/clientes/{id}/obras",
             get(obras::listar_obras_de_cliente).post(obras::crear_obra),
         )
+        .route("/obras", get(obras::listar_obras_selector))
         .route("/obras/{id}", put(obras::actualizar_obra))
+        .route("/inicio/alertas", get(economia::obtener_alertas_inicio))
         .route("/obras/{id}/resumen", get(economia::obtener_resumen_obra))
         .route("/obras/{id}/resumen/pdf", get(documentos::pdf_resumen_obra))
         .route(

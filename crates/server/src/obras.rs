@@ -49,6 +49,41 @@ impl TryFrom<ObraRow> for ObraResponse {
     }
 }
 
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, FromRow)]
+pub struct ObraSelectorItem {
+    pub id: i64,
+    pub cliente_id: i64,
+    pub cliente_nombre: String,
+    pub nombre: String,
+    pub estado: String,
+}
+
+pub async fn listar_obras_selector(
+    State(state): State<AppState>,
+) -> Result<Json<Vec<ObraSelectorItem>>, ApiError> {
+    let items: Vec<ObraSelectorItem> = sqlx::query_as(
+        "SELECT
+             o.id,
+             o.cliente_id,
+             CASE
+                 WHEN c.apellido IS NULL OR trim(c.apellido) = '' THEN c.nombre_razon_social
+                 ELSE c.apellido || ', ' || c.nombre_razon_social
+             END AS cliente_nombre,
+             o.nombre,
+             o.estado
+         FROM obras o
+         INNER JOIN clientes c ON c.id = o.cliente_id
+         ORDER BY
+             CASE o.estado WHEN 'ACTIVA' THEN 0 WHEN 'FINALIZADA' THEN 1 ELSE 2 END,
+             o.nombre ASC,
+             o.id ASC",
+    )
+    .fetch_all(state.pool())
+    .await?;
+
+    Ok(Json(items))
+}
+
 pub async fn listar_obras_de_cliente(
     State(state): State<AppState>,
     Path(cliente_id): Path<i64>,

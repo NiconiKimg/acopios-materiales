@@ -978,36 +978,57 @@ fn aplicar_filtros_entregas(qb: &mut QueryBuilder<'_, Sqlite>, query: &EntregasQ
         qb.push_bind(hasta);
     }
     if let Some(texto) = normalizar_opcional(query.q.as_deref()) {
-        let patron = format!("%{texto}%");
-        qb.push(" AND (e.retirador_nombre LIKE ");
+        let norm = crate::search::normalize_query(&texto);
+        let patron = format!("%{norm}%");
+        qb.push(format!(
+            " AND ({} LIKE ",
+            crate::search::sql_norm("e.retirador_nombre")
+        ));
         qb.push_bind(patron.clone());
-        qb.push(" OR e.retirador_dni LIKE ");
+        qb.push(" OR lower(e.retirador_dni) LIKE ");
         qb.push_bind(patron.clone());
-        qb.push(" OR COALESCE(e.observaciones, '') LIKE ");
+        qb.push(format!(
+            " OR {} LIKE ",
+            crate::search::sql_norm("COALESCE(e.observaciones, '')")
+        ));
         qb.push_bind(patron.clone());
-        qb.push(" OR o.nombre LIKE ");
+        qb.push(format!(" OR {} LIKE ", crate::search::sql_norm("o.nombre")));
         qb.push_bind(patron.clone());
-        qb.push(" OR c.nombre_razon_social LIKE ");
+        qb.push(format!(
+            " OR {} LIKE ",
+            crate::search::sql_norm("c.nombre_razon_social")
+        ));
         qb.push_bind(patron.clone());
-        qb.push(" OR COALESCE(c.apellido, '') LIKE ");
+        qb.push(format!(
+            " OR {} LIKE ",
+            crate::search::sql_norm("COALESCE(c.apellido, '')")
+        ));
         qb.push_bind(patron.clone());
-        qb.push(
+        qb.push(format!(
             " OR EXISTS (
                  SELECT 1 FROM detalles_entrega d
                  INNER JOIN productos p ON p.id = d.producto_id
-                 WHERE d.entrega_id = e.id AND (p.codigo LIKE ",
-        );
+                 WHERE d.entrega_id = e.id AND ({} LIKE ",
+            crate::search::sql_norm("p.codigo")
+        ));
         qb.push_bind(patron.clone());
-        qb.push(" OR p.descripcion LIKE ");
+        qb.push(format!(
+            " OR {} LIKE ",
+            crate::search::sql_norm("p.descripcion")
+        ));
         qb.push_bind(patron.clone());
-        qb.push(
+        qb.push(format!(
             ")) OR EXISTS (
                  SELECT 1 FROM entregas_directas ed
                  INNER JOIN productos p ON p.id = ed.producto_id
-                 WHERE ed.entrega_id = e.id AND (p.codigo LIKE ",
-        );
+                 WHERE ed.entrega_id = e.id AND ({} LIKE ",
+            crate::search::sql_norm("p.codigo")
+        ));
         qb.push_bind(patron.clone());
-        qb.push(" OR p.descripcion LIKE ");
+        qb.push(format!(
+            " OR {} LIKE ",
+            crate::search::sql_norm("p.descripcion")
+        ));
         qb.push_bind(patron);
         qb.push(")))");
     }
@@ -1181,16 +1202,29 @@ fn aplicar_filtros_movimientos(qb: &mut QueryBuilder<'_, Sqlite>, query: &Movimi
         qb.push_bind(hasta);
     }
     if let Some(texto) = normalizar_opcional(query.q.as_deref()) {
-        let patron = format!("%{texto}%");
-        qb.push(" AND (m.detalle LIKE ");
+        let norm = crate::search::normalize_query(&texto);
+        let patron = format!("%{norm}%");
+        qb.push(format!(
+            " AND ({} LIKE ",
+            crate::search::sql_norm("m.detalle")
+        ));
         qb.push_bind(patron.clone());
-        qb.push(" OR COALESCE(m.observaciones, '') LIKE ");
+        qb.push(format!(
+            " OR {} LIKE ",
+            crate::search::sql_norm("COALESCE(m.observaciones, '')")
+        ));
         qb.push_bind(patron.clone());
-        qb.push(" OR o.nombre LIKE ");
+        qb.push(format!(" OR {} LIKE ", crate::search::sql_norm("o.nombre")));
         qb.push_bind(patron.clone());
-        qb.push(" OR c.nombre_razon_social LIKE ");
+        qb.push(format!(
+            " OR {} LIKE ",
+            crate::search::sql_norm("c.nombre_razon_social")
+        ));
         qb.push_bind(patron.clone());
-        qb.push(" OR COALESCE(c.apellido, '') LIKE ");
+        qb.push(format!(
+            " OR {} LIKE ",
+            crate::search::sql_norm("COALESCE(c.apellido, '')")
+        ));
         qb.push_bind(patron);
         qb.push(")");
     }

@@ -780,7 +780,7 @@ pub async fn pdf_pago(
             false,
         ),
         (
-            "REMANENTE DISPONIBLE (FIFO)",
+            "SALDO DISPONIBLE DEL PAGO",
             &format_ars_plain(pago.monto_remanente_cts),
             false,
         ),
