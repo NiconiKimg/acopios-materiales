@@ -1,14 +1,9 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { Suspense, lazy, useCallback, useEffect, useMemo, useState } from "react";
 import logoRojo from "./assets/logo-rojo.svg";
 import { type ContextMenuItem, ContextMenuProvider } from "./components/ContextMenu";
 import { StartupSplash } from "./components/StartupSplash";
 import { ToastProvider } from "./components/ToastProvider";
 import { ClientesView } from "./features/clientes/ClientesView";
-import { ConfiguracionView } from "./features/configuracion/ConfiguracionView";
-import { EntregasView } from "./features/entregas/EntregasView";
-import { InicioView } from "./features/inicio/InicioView";
-import { MovimientosView } from "./features/movimientos/MovimientosView";
-import { ProductosView } from "./features/productos/ProductosView";
 import {
   CLIENT_VERSION,
   type ServerStatus,
@@ -16,8 +11,35 @@ import {
   getServerUrl,
   isClientCompatible,
 } from "./lib/api";
+import { buscarActualizaciones } from "./lib/backupsApi";
 import { getMostrarAnimacionInicio, prefersReducedMotion } from "./lib/preferences";
 import { focusCurrentSearchInput } from "./lib/shortcuts";
+
+const InicioView = lazy(() =>
+  import("./features/inicio/InicioView").then((m) => ({ default: m.InicioView })),
+);
+const MovimientosView = lazy(() =>
+  import("./features/movimientos/MovimientosView").then((m) => ({ default: m.MovimientosView })),
+);
+const EntregasView = lazy(() =>
+  import("./features/entregas/EntregasView").then((m) => ({ default: m.EntregasView })),
+);
+const ProductosView = lazy(() =>
+  import("./features/productos/ProductosView").then((m) => ({ default: m.ProductosView })),
+);
+const ConfiguracionView = lazy(() =>
+  import("./features/configuracion/ConfiguracionView").then((m) => ({
+    default: m.ConfiguracionView,
+  })),
+);
+
+function ViewFallback() {
+  return (
+    <div className="flex h-full items-center justify-center bg-white text-sm text-[#4b5563]">
+      Cargando...
+    </div>
+  );
+}
 
 type Section = "inicio" | "clientes" | "movimientos" | "entregas" | "productos" | "configuracion";
 
@@ -54,6 +76,7 @@ export function App() {
   const [pendingObra, setPendingObra] = useState<{ id: number; clienteNombre: string } | null>(
     null,
   );
+  const [updateAvailableVersion, setUpdateAvailableVersion] = useState<string | null>(null);
 
   const handleOpenObraFromInicio = useCallback((obraId: number, clienteNombre: string) => {
     setPendingObra({ id: obraId, clienteNombre });
@@ -86,6 +109,21 @@ export function App() {
   useEffect(() => {
     checkHealth();
   }, [checkHealth]);
+
+  useEffect(() => {
+    let active = true;
+    const timer = window.setTimeout(() => {
+      void buscarActualizaciones(getServerUrl()).then((state) => {
+        if (active && state.hayActualizacion && state.versionDisponible !== null) {
+          setUpdateAvailableVersion(state.versionDisponible);
+        }
+      });
+    }, 2500);
+    return () => {
+      active = false;
+      window.clearTimeout(timer);
+    };
+  }, []);
 
   useEffect(() => {
     function handleKeyDown(event: KeyboardEvent) {
@@ -216,6 +254,13 @@ export function App() {
                   />
                 )}
                 Configuración
+                {updateAvailableVersion !== null && (
+                  <span
+                    title={`Actualización v${updateAvailableVersion} disponible`}
+                    aria-label={`Actualización v${updateAvailableVersion} disponible`}
+                    className="ml-auto h-2 w-2 rounded-full bg-[#c5171a]"
+                  />
+                )}
               </button>
 
               {(connection.kind === "checking" ||
@@ -236,20 +281,42 @@ export function App() {
           </aside>
 
           <main key={`${section}-${refreshTick}`} className="min-w-0 flex-1 overflow-hidden">
-            {section === "inicio" && (
-              <InicioView
-                onNavigate={(target) => setSection(target)}
-                onOpenObra={handleOpenObraFromInicio}
-              />
-            )}
-            {section === "clientes" && (
-              <ClientesView initialObra={pendingObra} onClearInitialObra={clearPendingObra} />
-            )}
-            {section === "movimientos" && <MovimientosView />}
-            {section === "entregas" && <EntregasView />}
-            {section === "productos" && <ProductosView />}
-            {section === "configuracion" && (
-              <ConfiguracionView serverStatus={serverStatus} onServerUrlChanged={refreshView} />
+            {connection.kind === "connected" &&
+            connection.compatible === false &&
+            section !== "configuracion" ? (
+              <div className="flex h-full flex-col items-center justify-center bg-white px-8 text-center">
+                <h1 className="text-lg font-semibold text-[#111827]">Actualización requerida</h1>
+                <p className="mt-2 max-w-md text-sm text-[#4b5563]">
+                  Esta aplicación cliente (v{CLIENT_VERSION}) es anterior a la versión mínima
+                  requerida por el servidor (v{connection.status.min_client_version}). Para evitar
+                  inconsistencias, actualizá antes de seguir operando.
+                </p>
+                <button
+                  type="button"
+                  onClick={() => setSection("configuracion")}
+                  className="btn-tactile mt-5 rounded-md bg-[#c5171a] px-4 py-2 text-sm font-medium text-white hover:bg-[#a81215]"
+                >
+                  Ir a Configuración para actualizar
+                </button>
+              </div>
+            ) : (
+              <Suspense fallback={<ViewFallback />}>
+                {section === "inicio" && (
+                  <InicioView
+                    onNavigate={(target) => setSection(target)}
+                    onOpenObra={handleOpenObraFromInicio}
+                  />
+                )}
+                {section === "clientes" && (
+                  <ClientesView initialObra={pendingObra} onClearInitialObra={clearPendingObra} />
+                )}
+                {section === "movimientos" && <MovimientosView />}
+                {section === "entregas" && <EntregasView />}
+                {section === "productos" && <ProductosView />}
+                {section === "configuracion" && (
+                  <ConfiguracionView serverStatus={serverStatus} onServerUrlChanged={refreshView} />
+                )}
+              </Suspense>
             )}
           </main>
         </div>

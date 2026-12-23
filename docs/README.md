@@ -52,7 +52,7 @@ La documentación refleja únicamente las capacidades, características y decisi
 | `06-ux-ui/` | [ux-ui-design.md](./06-ux-ui/ux-ui-design.md) | Principios UX, navegación, microinteracciones, menú contextual, modo claro y PDFs |
 | `07-technical-standards/` | [versioning-and-git-workflow.md](./07-technical-standards/versioning-and-git-workflow.md), [rust-and-tauri-guidelines.md](./07-technical-standards/rust-and-tauri-guidelines.md) | Versionado SemVer, GitHub Flow, CI/CD y guías de Rust/Tauri v2 |
 | `08-quality/` | [test-strategy.md](./08-quality/test-strategy.md), [traceability-matrix.md](./08-quality/traceability-matrix.md), [quality-checklist.md](./08-quality/quality-checklist.md) | Estrategia de pruebas (`TC-001` a `TC-020`), trazabilidad integral e informe final Etapa 10 |
-| `09-operations/` | [installation.md](./09-operations/installation.md), [updates.md](./09-operations/updates.md), [backups-and-recovery.md](./09-operations/backups-and-recovery.md) | Instalación en 3 PCs Windows, auto-actualizaciones y backups/recuperación |
+| `09-operations/` | [installation.md](./09-operations/installation.md), [updates.md](./09-operations/updates.md), [backups-and-recovery.md](./09-operations/backups-and-recovery.md), [maintenance.md](./09-operations/maintenance.md) | Instalación en 3 PCs Windows, auto-actualizaciones, backups/recuperación y mantenimiento |
 
 ---
 

@@ -15,10 +15,13 @@ function mockFetch(minClientVersion: string) {
           status: "ok",
           app_version: minClientVersion,
           min_client_version: minClientVersion,
-          schema_version: "0001",
+          schema_version: "0003",
         }),
         { status: 200 },
       );
+    }
+    if (url.endsWith("/updates/latest.json") || url.endsWith("/releases/latest")) {
+      return new Response("", { status: 404 });
     }
     return new Response(JSON.stringify({ items: [], total: 0, page: 1, page_size: 20 }), {
       status: 200,
@@ -40,11 +43,15 @@ describe("App", () => {
     expect(await screen.findByText(/Servidor v0\.1\.0/)).toBeInTheDocument();
   });
 
-  it("advierte cuando la versión del cliente es incompatible", async () => {
+  it("bloquea la vista operativa cuando el cliente es incompatible y permite ir a Configuración", async () => {
     mockFetch("1.0.0");
     render(<App />);
 
     expect(await screen.findByText(/Cliente anterior a la versión mínima/)).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Actualización requerida" })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Ir a Configuración para actualizar" }));
+    expect(await screen.findByRole("heading", { name: "Configuración" })).toBeInTheDocument();
   });
 
   it("navega con atajo Alt + 6 hacia Configuración y muestra la lista de atajos", async () => {
