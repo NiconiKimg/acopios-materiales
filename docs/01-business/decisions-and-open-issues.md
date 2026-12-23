@@ -334,14 +334,28 @@ Registro centralizado de decisiones del proyecto **Pedemonte Materiales**.
 
 ### DEC-024 - Orden de imputación FIFO al retirar múltiples artículos no acopiados contra saldo a cuenta
 
-- **Estado:** `OPEN`
+- **Estado:** `VALIDATED`
 - **Descripción:** Definir qué criterio de asignación aplicar cuando un cliente con saldo a cuenta positivo retira en una misma operación dos o más artículos no acopiados, especialmente si uno aumentó de precio desde la fecha de los aportes y el otro no.
 - **Contexto:** La imputación FIFO cronológica de aportes (`RN-008`) consume los pagos más antiguos según el orden en que se procesan los ítems. Cuando varios artículos compiten por un mismo saldo remanente distribuido en tramos con precios históricos distintos, el orden en que se asignan los tramos más antiguos altera qué artículo recibe el precio histórico más bajo.
 - **Alternativas analizadas:**
-  1. **Orden determinista de carga** (comportamiento actual implementado según `RN-008`): se imputan los ítems en el orden exacto en que fueron agregados en el remito/operación. Es simple, predecible, fácil de auditar y reproducible en el historial de movimientos.
+  1. **Orden determinista de carga** (comportamiento implementado según `RN-008`): se imputan los ítems en el orden exacto en que fueron agregados en el remito/operación. Es simple, predecible, fácil de auditar y reproducible en el historial de movimientos.
   2. **Optimización favorable al cliente**: priorizar automáticamente la asignación de los tramos más antiguos a los artículos con mayor variación porcentual de precio. Requiere lógica de optimización adicional y puede resultar menos evidente al explicar el desglose línea por línea al cliente.
-- **Decisión adoptada o propuesta:** Propuesta abierta; el código actual aplica de forma provisional la Alternativa 1 (orden determinista de carga) para mantener consistencia y trazabilidad hasta que el negocio confirme el criterio definitivo.
-- **Justificación:** Evita introducir una política comercial no validada y garantiza un cálculo reproducible y fácil de explicar.
+- **Decisión adoptada o propuesta:** Adoptar Alternativa 1 (orden determinista de carga).
+- **Justificación:** Evita complejidad innecesaria, garantiza un cálculo reproducible y fácil de explicar línea por línea en el mostrador.
 - **Documentos afectados:** [business-rules.md](business-rules.md), [CUU-009-registrar-entrega-de-materiales.md](../02-use-cases/user/CUU-009-registrar-entrega-de-materiales.md).
-- **Impacto sobre el sistema:** Afecta el orden de procesamiento en `registrar_entrega` cuando un remito incluye múltiples ítems con `usar_saldo_a_cuenta = true`.
-- **Observaciones pendientes:** Requiere validación comercial del responsable del proyecto para confirmar si se mantiene el orden determinista de carga o se cambia a priorización por mayor aumento.
+- **Impacto sobre el sistema:** Mantiene el orden de procesamiento actual en `registrar_entrega` cuando un remito incluye múltiples ítems con `usar_saldo_a_cuenta = true`.
+- **Observaciones pendientes:** Validada expresamente por el responsable del proyecto.
+
+### DEC-025 - Alertas accionables por SQL y feature flags locales de interfaz
+
+- **Estado:** `VALIDATED`
+- **Descripción:** Incorporar alertas operativas en Inicio calculadas directamente mediante consultas SQL sobre los datos transaccionales (obras con deuda/entregas directas pendientes y acopios vigentes sin retiros por 90 días o más), junto con índices de rendimiento y feature flags livianos en almacenamiento local del cliente para activar o desactivar mejoras de interfaz (`panelAlertasInicio`, `graficoHistorialPrecios`, `confirmarDescarteCarga`, `autocompletarTitularEntrega`) sin agregar dependencias ni modelos de machine learning.
+- **Contexto:** Se evaluaron mejoras de datos y usabilidad previo al cierre de pruebas manuales, priorizando bajo peso, velocidad y utilidad concreta para un corralón de 3 puestos.
+- **Alternativas analizadas:**
+  1. **Consultas SQL deterministas + gráfico SVG nativo + feature flags locales**: cero dependencias nuevas, respuesta inmediata y fácil activación/desactivación por puesto.
+  2. **Módulos de machine learning o librerías pesadas de gráficos**: mayor peso del instalador, mayor costo de mantenimiento y bajo valor para el volumen de datos actual.
+- **Decisión adoptada o propuesta:** Adoptar Alternativa 1.
+- **Justificación:** Cumple con los principios de simplicidad, buen rendimiento y utilidad real sin sobrecargar la aplicación ni el mantenimiento.
+- **Documentos afectados:** [ux-ui-design.md](../06-ux-ui/ux-ui-design.md).
+- **Impacto sobre el sistema:** Agrega migración `0003_indices_rendimiento.sql`, `GET /inicio/alertas`, `GET /obras`, `PRAGMA optimize;` en SQLite y módulo `featureFlags.ts` en el cliente.
+- **Observaciones pendientes:** Validada expresamente por el responsable del proyecto.

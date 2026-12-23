@@ -22,24 +22,26 @@ Lineamientos de experiencia de usuario, navegación, flujos, microinteracciones,
 - **Superficies limpias y sin saturación de tarjetas:** evitar encerrar cada bloque o dato dentro de tarjetas (`cards`) anidadas. Priorizar un lienzo continuo con jerarquía tipográfica clara, alineación rigurosa, espacio en blanco intencional y divisores horizontales sutiles de `1px`.
 - **Contención ornamental:** evitar gradientes decorativos, sombras pesadas, bordes excesivamente redondeados, etiquetas de color repetitivas o íconos que no cumplan una función operativa concreta. Usar tarjetas únicamente cuando agrupen una unidad realmente independiente (por ejemplo, un diálogo modal o un panel de resumen de acción).
 - **Diseño orientado a tareas:** priorizar las acciones frecuentes del mostrador (buscar cliente/obra, acopiar, registrar pago, entregar, emitir PDF/WhatsApp).
-- **Claridad de etiquetas:** cada opción del menú describe exactamente lo que abre (por ejemplo, **"Movimientos"** para el historial global).
-- **Prevención de errores:** validaciones claras antes de confirmar, advertencias visibles ante saldos negativos o excedentes, confirmaciones propias de la app (sin `alert()`/`confirm()` nativos) y aviso antes de descartar formularios con ítems cargados.
+- **Claridad de etiquetas:** cada opción del menú describe exactamente lo que abre (por ejemplo, **"Movimientos"** para el historial global). Evitar jerga técnica interna en pantallas y comprobantes PDF (por ejemplo, usar **"Saldo disponible del pago"** y **"Aplicar saldo a favor disponible (pagos anteriores)"** en lugar de referencias técnicas).
+- **Prevención de errores:** validaciones claras antes de confirmar, advertencias visibles ante saldos negativos o excedentes, confirmaciones propias de la app (sin `alert()`/`confirm()` nativos) y aviso antes de descartar formularios con ítems cargados (configurable por feature flag).
 - **Lenguaje de negocio:** mensajes comprensibles para operadores no técnicos, sin códigos internos ni errores técnicos crudos.
+- **Búsqueda y ordenamiento permisivos:** las búsquedas de clientes, productos, entregas y movimientos ignoran tildes y mayúsculas, y permiten buscar clientes por nombre y apellido en cualquier orden. El listado de clientes ofrece ordenamiento por última actividad, último registrado, alfabético y mayor cantidad de obras.
+- **Preferencias modulares (feature flags):** las mejoras opcionales de interfaz (`panelAlertasInicio`, `graficoHistorialPrecios`, `confirmarDescarteCarga` y `autocompletarTitularEntrega`) se gestionan mediante flags livianos en almacenamiento local del equipo sin agregar dependencias ni peso a la aplicación.
 
 ---
 
 ## Navegación principal
 
-Barra lateral izquierda fija (`240px` a `256px`) con logotipo SVG optimizado arriba y **6 secciones claras** (más **Configuración** al pie). La barra de título nativa de Windows utiliza tema oscuro con título **"Pedemonte Materiales"** en blanco e ícono del isologo blanco sobre fondo PNG transparente:
+Barra lateral izquierda fija (`240px` a `256px`) con logotipo SVG optimizado arriba y **6 secciones claras** (más **Configuración** al pie). El pie de la barra lateral se mantiene limpio y solo muestra avisos cuando la conexión está verificándose, sin conexión o con versión incompatible; los detalles de versión y esquema se consultan en **Configuración**. La barra de título nativa de Windows utiliza tema oscuro con título **"Pedemonte Materiales"** en blanco e ícono del isologo blanco sobre fondo PNG transparente:
 
 | Sección | Propósito principal | `CUU` principales |
 | :--- | :--- | :--- |
-| **Inicio** | Resumen limpio (cifras esenciales dispuestas en una franja horizontal con divisores sutiles, sin bloques redundantes) y últimos movimientos. | `CUU-011` |
-| **Clientes y Obras** | Búsqueda instantánea (con filtro de inactivos para reactivación), ficha de cliente, obras y acceso directo a acopios, pagos y entregas. | `CUU-001` a `CUU-010`, `CUU-013`, `CUU-014` |
-| **Movimientos** | Historial global paginado y filtrable (acopios, pagos, entregas, devoluciones, cambios, ajustes, anulaciones) y trazabilidad de correcciones. | `CUU-011`, `CUU-015` a `CUU-018` |
-| **Entregas** | Historial paginado de entregas con búsqueda instantánea, rango de fechas y acceso rápido a remito PDF y WhatsApp. | `CUU-012`, `CUU-013`, `CUU-014` |
-| **Productos** | Catálogo con búsqueda optimizada por código/descripción/rubro, precios `s/IVA` y `c/IVA`, historial de precios e importación Excel asistida. | `CUU-019` a `CUU-022` |
-| **Configuración** | Datos comerciales para PDFs, carpeta y programación de backups diarios, backup manual/restauración, conexión al servidor y búsqueda de actualizaciones. | `CUU-023` a `CUU-027` |
+| **Inicio** | Resumen limpio (cifras esenciales en franja horizontal), alertas operativas accionables por SQL (obras con deuda y acopios sin retiros hace +90 días con acceso directo a la obra) y últimos movimientos/entregas. | `CUU-011` |
+| **Clientes y Obras** | Búsqueda instantánea sin distinción de tildes, ordenamiento (última actividad, último registrado, alfabético, más obras), filtro de inactivos, ficha de cliente con filas de obra clicables completas y acceso a acopios, pagos y entregas. | `CUU-001` a `CUU-010`, `CUU-013`, `CUU-014` |
+| **Movimientos** | Historial global paginado con filtro por obra, tipo y fechas, etiquetas semánticas de estado y trazabilidad de correcciones. | `CUU-011`, `CUU-015` a `CUU-018` |
+| **Entregas** | Historial paginado de entregas con búsqueda instantánea, filtro por obra y rango de fechas, y acceso rápido a remito PDF y WhatsApp. | `CUU-012`, `CUU-013`, `CUU-014` |
+| **Productos** | Catálogo con búsqueda optimizada por código/descripción/rubro, precios `s/IVA` y `c/IVA`, historial de precios con gráfico SVG de evolución y `%` de variación, e importación Excel asistida. | `CUU-019` a `CUU-022` |
+| **Configuración** | Organizada en 2 columnas en escritorio para evitar desplazamiento innecesario: datos comerciales para PDFs, carpeta y programación de backups, preferencias locales, atajos de teclado y detalles de versión/esquema del servidor. | `CUU-023` a `CUU-027` |
 
 ---
 
@@ -135,12 +137,14 @@ Se mantiene la identidad visual del diseño anterior ([DEC-014](../01-business/d
 | **Fondo general** | `#f3f4f6` | Lienzo de separación sutil cuando corresponde |
 | **Superficie** | `#ffffff` | Área principal de trabajo, tablas, diálogos, barra lateral |
 | **Fondo sutil** | `#f9fafb` | Campos de entrada, encabezados de tabla, hover suave de fila |
-| **Bordes** | `#e5e7eb` | Divisores finos (`1px`) y contornos discretos |
-| **Texto principal** | `#1f2937` | Títulos, importes, datos principales |
-| **Texto secundario** | `#6b7280` | Etiquetas, subtítulos, ayudas |
-| **Éxito / Saldo a favor / Pago** | `#16a34a` (tinte `#f0fdf4`) | Confirmaciones, pagos, saldos positivos |
-| **Alerta / Entrega / Pendiente** | `#ea580c` (tinte `#fff7ed`) | Advertencias, retiros excedidos, entregas |
-| **Error / Deuda / Anulado** | `#dc2626` (tinte `#fef2f2`) | Saldos negativos, deudas, errores, anulaciones |
+| **Bordes** | `#d1d5db` | Divisores finos (`1px`) y contornos con contraste claro |
+| **Texto principal** | `#111827` | Títulos, importes, datos principales |
+| **Texto secundario** | `#4b5563` / `#374151` | Etiquetas, subtítulos y encabezados de tabla con contraste WCAG AA |
+| **Éxito / Saldo a favor / Pago** | `#15803d` (tinte `#dcfce7`, borde `#bbf7d0`) | Confirmaciones, pagos, saldos positivos, estados activos |
+| **Alerta / Entrega / Pendiente** | `#c2410c` (tinte `#ffedd5`, borde `#fed7aa`) | Advertencias, retiros excedidos, entregas, vigencias |
+| **Error / Deuda / Anulado** | `#b91c1c` (tinte `#fee2e2`, borde `#fecaca`) | Saldos negativos, deudas, errores, anulaciones, inactivos |
+| **Operación / Registro** | `#1d4ed8` (tinte `#dbeafe`, borde `#bfdbfe`) | Acopios, devoluciones, cambios, ajustes, importaciones |
+| **Neutro / Medio de pago** | `#374151` (tinte `#f3f4f6`, borde `#d1d5db`) | Medios de pago, estados finalizados |
 | **WhatsApp** | `#25d366` | Únicamente acción de abrir WhatsApp |
 
 - **Tipografía:** fuente nativa del sistema operativo Windows (Segoe UI), sin depender de fuentes web externas (`RNF-005`). Importes alineados a la derecha con `tabular-nums`.
