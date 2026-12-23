@@ -2,7 +2,7 @@
 
 Lineamientos técnicos propuestos para proteger los datos de **Pedemonte Materiales** mediante respaldos locales automáticos verificados y un procedimiento seguro de recuperación ([RN-005](../01-business/business-rules.md#rn-005---resguardo-local-automático-y-validación-previa-a-la-restauración)).
 
-> **Estado:** La frecuencia **diaria** quedó definida en el relevamiento comercial ([RN-005](../01-business/business-rules.md#rn-005---resguardo-local-automático-y-validación-previa-a-la-restauración)). El mecanismo concreto de volcado dependerá del motor elegido en [DEC-013](../01-business/decisions-and-open-issues.md#dec-013---selección-del-stack-tecnológico-definitivo).
+> **Estado:** Implementado en `pedemonte-server` con **SQLite 3 en modo WAL** y `VACUUM INTO` (`DEC-013` `VALIDATED`), frecuencia **diaria** (`RN-005`), checksum `SHA-256`, verificación estructural (`PRAGMA integrity_check` y `PRAGMA foreign_key_check`), retención rotativa y restauración segura con copia de emergencia `PRE_RESTORE`.
 
 ## Índice
 

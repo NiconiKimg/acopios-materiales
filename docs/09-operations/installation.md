@@ -44,18 +44,19 @@ flowchart LR
 ## Instalación en la PC Principal (Servidor + Puesto local)
 
 1. Instalar **`pedemonte-server`**:
-   - Registra el servicio en Windows con inicio automático (`Automatic`) y reinicio ante fallos.
-   - Inicializa automáticamente la carpeta de datos (`%ProgramData%\PedemonteMateriales\`), crea la base de datos y aplica las migraciones iniciales.
-   - Agrega la regla de firewall de Windows (perfil **Privado**) únicamente para el puerto local del servicio.
-2. Instalar **`Pedemonte Materiales Setup.exe`** (app cliente) y apuntarla a `http://127.0.0.1:<puerto>`.
+   - Descomprimir `pedemonte-server-windows-x64.zip` y ejecutar `.\instalar-servidor.ps1` en PowerShell como Administrador.
+   - El script copia `pedemonte-server.exe` a `%ProgramFiles%\PedemonteMateriales\Server\`, crea `%ProgramData%\PedemonteMateriales\{backups,updates}\`, registra la tarea programada `PedemonteMaterialesServer` al iniciar Windows (con reinicio automático ante fallos) y habilita el Firewall de Windows (perfil **Privado**) para TCP `3030` (HTTP) y UDP `3031` (descubrimiento LAN).
+   - Al arrancar, `pedemonte-server` crea automáticamente la base de datos SQLite en modo WAL y aplica las migraciones embebidas (realizando backup `PRE_UPDATE` previo si detecta un esquema anterior).
+2. Instalar **`Pedemonte Materiales Setup.exe`** (app cliente) y apuntarla a `http://127.0.0.1:3030` (valor por defecto).
 3. Desde **Configuración**, verificar o ajustar los datos del negocio para los PDFs y elegir la **carpeta destino de backups** ([RN-024](../01-business/business-rules.md#rn-024---configuración-editable-del-negocio-y-carpeta-de-backups)).
+4. Para desinstalar conservando datos y backups, ejecutar `.\desinstalar-servidor.ps1` como Administrador.
 
 ---
 
 ## Instalación en las PCs Cliente
 
 1. Ejecutar **`Pedemonte Materiales Setup.exe`** en PC 2 y PC 3 (instalador liviano sin dependencias de base de datos ni de servidor).
-2. En el primer inicio, ingresar la dirección de la PC Principal (nombre de equipo Windows o IP local fija, ej. `http://192.168.1.10:<puerto>`).
+2. En **Configuración > Conexión y red local**, presionar **"Buscar servidor en red local"** (descubrimiento automático por UDP `3031`) y elegir **"Usar"**, o ingresar manualmente la dirección de la PC Principal (nombre de equipo Windows o IP local fija, ej. `http://192.168.1.10:3030`).
 3. Presionar **"Probar conexión"** para verificar `/health` y compatibilidad de versión.
 4. Guardar la configuración localmente y comenzar a operar.
 
