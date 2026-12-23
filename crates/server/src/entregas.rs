@@ -921,7 +921,7 @@ pub async fn listar_entregas(
     aplicar_filtros_entregas(&mut count_qb, &query);
     let total: i64 = count_qb
         .build_query_scalar()
-        .fetch_one(state.pool())
+        .fetch_one(&state.pool())
         .await?;
 
     let mut data_qb: QueryBuilder<'_, Sqlite> = QueryBuilder::new(
@@ -955,7 +955,7 @@ pub async fn listar_entregas(
     data_qb.push(" OFFSET ");
     data_qb.push_bind(offset);
 
-    let rows: Vec<EntregaListaRow> = data_qb.build_query_as().fetch_all(state.pool()).await?;
+    let rows: Vec<EntregaListaRow> = data_qb.build_query_as().fetch_all(&state.pool()).await?;
     Ok(Json(PaginaRespuesta {
         total,
         items: rows.into_iter().map(EntregaListaItem::from).collect(),
@@ -1038,7 +1038,7 @@ pub async fn obtener_entrega(
     State(state): State<AppState>,
     Path(entrega_id): Path<i64>,
 ) -> Result<Json<DetalleCompletoEntregaResponse>, ApiError> {
-    let pool = state.pool();
+    let pool = &state.pool();
     let header_row: Option<EntregaCabeceraRow> = sqlx::query_as(
         "SELECT
              e.id,
@@ -1142,7 +1142,7 @@ pub async fn listar_movimientos(
     aplicar_filtros_movimientos(&mut count_qb, &query);
     let total: i64 = count_qb
         .build_query_scalar()
-        .fetch_one(state.pool())
+        .fetch_one(&state.pool())
         .await?;
 
     let mut data_qb: QueryBuilder<'_, Sqlite> = QueryBuilder::new(
@@ -1175,7 +1175,7 @@ pub async fn listar_movimientos(
     data_qb.push(" OFFSET ");
     data_qb.push_bind(offset);
 
-    let rows: Vec<MovimientoListaRow> = data_qb.build_query_as().fetch_all(state.pool()).await?;
+    let rows: Vec<MovimientoListaRow> = data_qb.build_query_as().fetch_all(&state.pool()).await?;
     Ok(Json(PaginaRespuesta {
         total,
         items: rows.into_iter().map(MovimientoListaItem::from).collect(),

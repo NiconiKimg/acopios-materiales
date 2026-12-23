@@ -436,7 +436,7 @@ pub async fn obtener_resumen_obra(
     State(state): State<AppState>,
     Path(obra_id): Path<i64>,
 ) -> Result<Json<ResumenObraResponse>, ApiError> {
-    let pool = state.pool();
+    let pool = &state.pool();
     let obra_row: Option<ObraSimpleRow> = sqlx::query_as(
         "SELECT id, cliente_id, nombre, direccion, observaciones, estado, creado_en, actualizado_en
          FROM obras
@@ -898,7 +898,7 @@ pub struct AlertasInicioResponse {
 pub async fn obtener_alertas_inicio(
     State(state): State<AppState>,
 ) -> Result<Json<AlertasInicioResponse>, ApiError> {
-    let pool = state.pool();
+    let pool = &state.pool();
 
     let obras: Vec<(i64, String, i64, String)> = sqlx::query_as(
         "SELECT

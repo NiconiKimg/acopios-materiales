@@ -78,7 +78,7 @@ pub async fn listar_obras_selector(
              o.nombre ASC,
              o.id ASC",
     )
-    .fetch_all(state.pool())
+    .fetch_all(&state.pool())
     .await?;
 
     Ok(Json(items))
@@ -90,13 +90,13 @@ pub async fn listar_obras_de_cliente(
 ) -> Result<Json<Vec<ObraResponse>>, ApiError> {
     let existe: Option<i64> = sqlx::query_scalar("SELECT id FROM clientes WHERE id = ?1")
         .bind(cliente_id)
-        .fetch_optional(state.pool())
+        .fetch_optional(&state.pool())
         .await?;
     if existe.is_none() {
         return Err(DomainError::ClienteNoEncontrado(cliente_id).into());
     }
 
-    let obras = listar_obras_de_cliente_pool(state.pool(), cliente_id).await?;
+    let obras = listar_obras_de_cliente_pool(&state.pool(), cliente_id).await?;
     Ok(Json(obras))
 }
 
@@ -109,7 +109,7 @@ pub async fn crear_obra(
 
     let activo: Option<i64> = sqlx::query_scalar("SELECT activo FROM clientes WHERE id = ?1")
         .bind(cliente_id)
-        .fetch_optional(state.pool())
+        .fetch_optional(&state.pool())
         .await?;
 
     match activo {
@@ -138,10 +138,10 @@ pub async fn crear_obra(
     .bind(&validada.direccion)
     .bind(validada.observaciones.as_deref())
     .bind(validada.estado.as_str())
-    .execute(state.pool())
+    .execute(&state.pool())
     .await?;
 
-    let obra = buscar_obra_por_id(state.pool(), result.last_insert_rowid()).await?;
+    let obra = buscar_obra_por_id(&state.pool(), result.last_insert_rowid()).await?;
     Ok((StatusCode::CREATED, Json(obra)))
 }
 
@@ -166,14 +166,14 @@ pub async fn actualizar_obra(
     .bind(validada.observaciones.as_deref())
     .bind(validada.estado.as_str())
     .bind(id)
-    .execute(state.pool())
+    .execute(&state.pool())
     .await?;
 
     if result.rows_affected() == 0 {
         return Err(DomainError::ObraNoEncontrada(id).into());
     }
 
-    let obra = buscar_obra_por_id(state.pool(), id).await?;
+    let obra = buscar_obra_por_id(&state.pool(), id).await?;
     Ok(Json(obra))
 }
 

@@ -1754,7 +1754,7 @@ pub async fn listar_correcciones(
     aplicar_filtros_correcciones(&mut count_qb, &query);
     let total: i64 = count_qb
         .build_query_scalar()
-        .fetch_one(state.pool())
+        .fetch_one(&state.pool())
         .await?;
 
     let mut data_qb: QueryBuilder<'_, Sqlite> = QueryBuilder::new(
@@ -1769,7 +1769,8 @@ pub async fn listar_correcciones(
     data_qb.push(" OFFSET ");
     data_qb.push_bind(offset);
 
-    let rows: Vec<RegistroCorreccionRow> = data_qb.build_query_as().fetch_all(state.pool()).await?;
+    let rows: Vec<RegistroCorreccionRow> =
+        data_qb.build_query_as().fetch_all(&state.pool()).await?;
     let items = rows
         .into_iter()
         .map(RegistroCorreccionResponse::try_from)
