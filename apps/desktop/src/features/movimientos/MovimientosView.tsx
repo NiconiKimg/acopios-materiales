@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useState } from "react";
 import { useContextMenu } from "../../components/ContextMenu";
+import { StatusBadge, labelEstadoAmigable } from "../../components/StatusBadge";
 import { useToast } from "../../components/ToastProvider";
+import { type ObraSelectorItem, listarObrasSelector } from "../../lib/clientesApi";
 import {
   copyToClipboard,
   formatFechaCorta,
@@ -59,6 +61,8 @@ export function MovimientosView() {
   const [query, setQuery] = useState("");
   const debouncedQuery = useDebouncedValue(query, 200);
   const [tipo, setTipo] = useState("");
+  const [obraId, setObraId] = useState<string>("");
+  const [obras, setObras] = useState<ObraSelectorItem[]>([]);
   const [desde, setDesde] = useState("");
   const [hasta, setHasta] = useState("");
   const [page, setPage] = useState(1);
@@ -70,14 +74,30 @@ export function MovimientosView() {
   const [error, setError] = useState<string | null>(null);
   const [correccionModo, setCorreccionModo] = useState<ModoCorreccionModal | null>(null);
 
+  useEffect(() => {
+    let active = true;
+    listarObrasSelector().then((res) => {
+      if (active && res.ok) {
+        setObras(res.data);
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
+
   const cargarMovs = useCallback(async () => {
     setLoading(true);
     setError(null);
+    const parsedObraId = obraId.length > 0 ? Number(obraId) : undefined;
     const res = await listarMovimientos({
       q: debouncedQuery,
       tipo,
       fechaDesde: desde,
       fechaHasta: hasta,
+      ...(parsedObraId !== undefined && Number.isFinite(parsedObraId)
+        ? { obraId: parsedObraId }
+        : {}),
       page,
       pageSize: PAGE_SIZE,
     });
@@ -88,7 +108,7 @@ export function MovimientosView() {
     }
     setMovs(res.data.items);
     setTotalMovs(res.data.total);
-  }, [debouncedQuery, tipo, desde, hasta, page]);
+  }, [debouncedQuery, tipo, obraId, desde, hasta, page]);
 
   const cargarCorrecciones = useCallback(async () => {
     setLoading(true);
@@ -121,14 +141,14 @@ export function MovimientosView() {
 
   return (
     <div className="flex h-full flex-col bg-white">
-      <header className="border-b border-[#e5e7eb] px-6 py-4">
-        <h1 className="text-xl font-semibold text-[#1f2937]">Movimientos</h1>
-        <p className="text-sm text-[#6b7280]">
+      <header className="border-b border-[#d1d5db] px-6 py-4">
+        <h1 className="text-xl font-semibold text-[#111827]">Movimientos</h1>
+        <p className="text-sm text-[#4b5563]">
           Historial global paginado y trazabilidad de correcciones.
         </p>
       </header>
 
-      <nav className="flex border-b border-[#e5e7eb] bg-[#f9fafb] px-6">
+      <nav className="flex border-b border-[#d1d5db] bg-[#f9fafb] px-6">
         {(["movimientos", "trazabilidad"] as const).map((id) => {
           const active = tab === id;
           return (
@@ -140,7 +160,7 @@ export function MovimientosView() {
                 setPage(1);
               }}
               className={`relative px-4 py-2.5 text-sm font-medium transition-colors ${
-                active ? "text-[#c5171a]" : "text-[#6b7280] hover:text-[#1f2937]"
+                active ? "text-[#c5171a]" : "text-[#4b5563] hover:text-[#111827]"
               }`}
             >
               {id === "movimientos" ? "Historial global" : "Trazabilidad de correcciones"}
@@ -150,7 +170,7 @@ export function MovimientosView() {
         })}
       </nav>
 
-      <div className="flex flex-wrap items-center gap-3 border-b border-[#e5e7eb] px-6 py-3">
+      <div className="flex flex-wrap items-center gap-3 border-b border-[#d1d5db] px-6 py-3">
         {tab === "movimientos" && (
           <>
             <input
@@ -161,19 +181,36 @@ export function MovimientosView() {
                 setQuery(e.target.value);
                 setPage(1);
               }}
-              className="min-w-[200px] flex-1 rounded-md border border-[#e5e7eb] bg-[#f9fafb] px-3 py-1.5 text-sm focus:border-[#c5171a] focus:outline-none"
+              className="min-w-[200px] flex-1 rounded-md border border-[#d1d5db] bg-[#f9fafb] px-3 py-1.5 text-sm text-[#111827] placeholder:text-[#6b7280] focus:border-[#c5171a] focus:outline-none"
             />
             <select
+              aria-label="Filtrar por obra"
+              value={obraId}
+              onChange={(e) => {
+                setObraId(e.target.value);
+                setPage(1);
+              }}
+              className="max-w-[240px] rounded-md border border-[#d1d5db] bg-[#f9fafb] px-3 py-1.5 text-sm text-[#111827]"
+            >
+              <option value="">Todas las obras</option>
+              {obras.map((o) => (
+                <option key={o.id} value={String(o.id)}>
+                  {o.nombre} ({o.cliente_nombre})
+                </option>
+              ))}
+            </select>
+            <select
+              aria-label="Filtrar por tipo de movimiento"
               value={tipo}
               onChange={(e) => {
                 setTipo(e.target.value);
                 setPage(1);
               }}
-              className="rounded-md border border-[#e5e7eb] bg-[#f9fafb] px-3 py-1.5 text-sm"
+              className="rounded-md border border-[#d1d5db] bg-[#f9fafb] px-3 py-1.5 text-sm text-[#111827]"
             >
               {TIPOS.map((t) => (
                 <option key={t || "todos"} value={t}>
-                  {t || "Todos los tipos"}
+                  {t ? labelEstadoAmigable(t) : "Todos los tipos"}
                 </option>
               ))}
             </select>
@@ -187,7 +224,7 @@ export function MovimientosView() {
             setDesde(e.target.value);
             setPage(1);
           }}
-          className="rounded-md border border-[#e5e7eb] bg-[#f9fafb] px-3 py-1.5 text-sm"
+          className="rounded-md border border-[#d1d5db] bg-[#f9fafb] px-3 py-1.5 text-sm text-[#111827]"
         />
         <input
           type="date"
@@ -197,37 +234,45 @@ export function MovimientosView() {
             setHasta(e.target.value);
             setPage(1);
           }}
-          className="rounded-md border border-[#e5e7eb] bg-[#f9fafb] px-3 py-1.5 text-sm"
+          className="rounded-md border border-[#d1d5db] bg-[#f9fafb] px-3 py-1.5 text-sm text-[#111827]"
         />
       </div>
 
       <div className="flex-1 overflow-y-auto px-6">
-        {loading && <p className="py-8 text-sm text-[#6b7280]">Cargando registros...</p>}
-        {!loading && error !== null && <p className="py-8 text-sm text-[#dc2626]">{error}</p>}
+        {loading && <p className="py-8 text-sm text-[#4b5563]">Cargando registros...</p>}
+        {!loading && error !== null && <p className="py-8 text-sm text-[#b91c1c]">{error}</p>}
 
         {!loading &&
           error === null &&
           tab === "movimientos" &&
           (movs.length === 0 ? (
-            <p className="py-10 text-sm text-[#6b7280]">
+            <p className="py-10 text-sm text-[#4b5563]">
               No se encontraron movimientos con los filtros actuales.
             </p>
           ) : (
             <table className="w-full text-left text-sm">
-              <thead className="border-b border-[#e5e7eb] text-xs text-[#6b7280]">
+              <thead className="border-b border-[#d1d5db] text-xs text-[#374151]">
                 <tr>
-                  <th className="py-3 pr-3 font-medium">Fecha</th>
-                  <th className="py-3 pr-3 font-medium">Cliente / Obra</th>
-                  <th className="py-3 pr-3 font-medium">Tipo</th>
-                  <th className="py-3 pr-3 font-medium">Detalle</th>
-                  <th className="py-3 pr-3 text-right font-medium">Monto</th>
-                  <th className="py-3 font-medium">Estado</th>
+                  <th className="py-3 pr-3 font-semibold">Fecha</th>
+                  <th className="py-3 pr-3 font-semibold">Cliente / Obra</th>
+                  <th className="py-3 pr-3 font-semibold">Tipo</th>
+                  <th className="py-3 pr-3 font-semibold">Detalle</th>
+                  <th className="py-3 pr-3 text-right font-semibold">Monto</th>
+                  <th className="py-3 font-semibold">Estado</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#e5e7eb]">
+              <tbody className="divide-y divide-[#d1d5db]">
                 {movs.map((m) => {
                   const entidad = mapEntidad(m);
                   const activo = m.estado === "ACTIVO";
+                  const montoColor =
+                    m.monto_cts === null
+                      ? "text-[#4b5563]"
+                      : m.tipo === "PAGO" || m.tipo === "DEVOLUCION"
+                        ? "text-[#15803d]"
+                        : m.tipo === "ENTREGA_DIRECTA" || m.monto_cts < 0
+                          ? "text-[#c2410c]"
+                          : "text-[#111827]";
                   return (
                     <tr
                       key={m.id}
@@ -256,7 +301,7 @@ export function MovimientosView() {
                                       kind: "anular",
                                       entidad,
                                       id: m.tipo === "AJUSTE" ? m.id : m.ref_id,
-                                      descripcion: `${m.tipo}: ${m.detalle}`,
+                                      descripcion: `${labelEstadoAmigable(m.tipo)}: ${m.detalle}`,
                                     }),
                                 },
                               ]
@@ -268,21 +313,27 @@ export function MovimientosView() {
                           },
                         ])
                       }
-                      className={`transition-colors hover:bg-[#eceef1] ${activo ? "" : "opacity-55"}`}
+                      className={`transition-colors hover:bg-[#e5e7eb]/70 ${activo ? "" : "opacity-60"}`}
                     >
-                      <td className="py-2.5 pr-3 text-xs tabular-nums text-[#6b7280]">
+                      <td className="py-2.5 pr-3 text-xs tabular-nums text-[#374151]">
                         {formatFechaCorta(m.fecha)}
                       </td>
                       <td className="py-2.5 pr-3">
-                        <p className="font-medium text-[#1f2937]">{m.cliente_nombre}</p>
-                        <p className="text-xs text-[#6b7280]">{m.obra_nombre}</p>
+                        <p className="font-medium text-[#111827]">{m.cliente_nombre}</p>
+                        <p className="text-xs text-[#4b5563]">{m.obra_nombre}</p>
                       </td>
-                      <td className="py-2.5 pr-3 text-xs font-medium">{m.tipo}</td>
-                      <td className="py-2.5 pr-3">{m.detalle}</td>
-                      <td className="py-2.5 pr-3 text-right tabular-nums">
+                      <td className="py-2.5 pr-3">
+                        <StatusBadge value={m.tipo} />
+                      </td>
+                      <td className="py-2.5 pr-3 text-[#111827]">{m.detalle}</td>
+                      <td
+                        className={`py-2.5 pr-3 text-right font-medium tabular-nums ${montoColor}`}
+                      >
                         {m.monto_cts !== null ? formatMonedaArs(m.monto_cts) : "-"}
                       </td>
-                      <td className="py-2.5 text-xs">{m.estado}</td>
+                      <td className="py-2.5">
+                        <StatusBadge value={m.estado} />
+                      </td>
                     </tr>
                   );
                 })}
@@ -294,30 +345,32 @@ export function MovimientosView() {
           error === null &&
           tab === "trazabilidad" &&
           (correcciones.length === 0 ? (
-            <p className="py-10 text-sm text-[#6b7280]">No se encontraron correcciones.</p>
+            <p className="py-10 text-sm text-[#4b5563]">No se encontraron correcciones.</p>
           ) : (
             <table className="w-full text-left text-sm">
-              <thead className="border-b border-[#e5e7eb] text-xs text-[#6b7280]">
+              <thead className="border-b border-[#d1d5db] text-xs text-[#374151]">
                 <tr>
-                  <th className="py-3 pr-3 font-medium">Fecha y hora</th>
-                  <th className="py-3 pr-3 font-medium">Acción</th>
-                  <th className="py-3 pr-3 font-medium">Entidad</th>
-                  <th className="py-3 pr-3 font-medium">Motivo</th>
-                  <th className="py-3 font-medium">Equipo</th>
+                  <th className="py-3 pr-3 font-semibold">Fecha y hora</th>
+                  <th className="py-3 pr-3 font-semibold">Acción</th>
+                  <th className="py-3 pr-3 font-semibold">Entidad</th>
+                  <th className="py-3 pr-3 font-semibold">Motivo</th>
+                  <th className="py-3 font-semibold">Equipo</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#e5e7eb]">
+              <tbody className="divide-y divide-[#d1d5db]">
                 {correcciones.map((c) => (
-                  <tr key={c.id} className="transition-colors hover:bg-[#eceef1]">
-                    <td className="py-2.5 pr-3 text-xs tabular-nums text-[#6b7280]">
+                  <tr key={c.id} className="transition-colors hover:bg-[#e5e7eb]/70">
+                    <td className="py-2.5 pr-3 text-xs tabular-nums text-[#374151]">
                       {formatFechaHora(c.fecha_hora)}
                     </td>
-                    <td className="py-2.5 pr-3 text-xs font-medium">{c.accion}</td>
-                    <td className="py-2.5 pr-3 text-xs text-[#6b7280]">
+                    <td className="py-2.5 pr-3">
+                      <StatusBadge value={c.accion} />
+                    </td>
+                    <td className="py-2.5 pr-3 text-xs text-[#374151]">
                       {c.entidad} #{c.entidad_id}
                     </td>
-                    <td className="py-2.5 pr-3">{c.motivo}</td>
-                    <td className="py-2.5 text-xs text-[#6b7280]">{c.equipo}</td>
+                    <td className="py-2.5 pr-3 text-[#111827]">{c.motivo}</td>
+                    <td className="py-2.5 text-xs text-[#4b5563]">{c.equipo}</td>
                   </tr>
                 ))}
               </tbody>
@@ -326,14 +379,14 @@ export function MovimientosView() {
       </div>
 
       {total > 0 && (
-        <div className="flex items-center justify-between border-t border-[#e5e7eb] px-6 py-2.5 text-xs text-[#6b7280]">
+        <div className="flex items-center justify-between border-t border-[#d1d5db] px-6 py-2.5 text-xs text-[#374151]">
           <span className="tabular-nums">{total} registros</span>
           <div className="flex items-center gap-2">
             <button
               type="button"
               disabled={page <= 1}
               onClick={() => setPage((p) => Math.max(1, p - 1))}
-              className="rounded border border-[#e5e7eb] px-2.5 py-1 text-[#1f2937] disabled:opacity-40"
+              className="rounded border border-[#d1d5db] px-2.5 py-1 text-[#111827] disabled:opacity-40"
             >
               Anterior
             </button>
@@ -344,7 +397,7 @@ export function MovimientosView() {
               type="button"
               disabled={page >= totalPages}
               onClick={() => setPage((p) => p + 1)}
-              className="rounded border border-[#e5e7eb] px-2.5 py-1 text-[#1f2937] disabled:opacity-40"
+              className="rounded border border-[#d1d5db] px-2.5 py-1 text-[#111827] disabled:opacity-40"
             >
               Siguiente
             </button>

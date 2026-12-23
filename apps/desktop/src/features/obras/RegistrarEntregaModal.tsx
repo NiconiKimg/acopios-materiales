@@ -1,5 +1,6 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { CloseButton } from "../../components/CloseButton";
+import { getFeatureFlags } from "../../lib/featureFlags";
 import {
   formatMonedaArs,
   formatQtyMilli,
@@ -22,6 +23,8 @@ interface LineaEntrega {
 
 interface RegistrarEntregaModalProps {
   obraId: number;
+  clienteNombre?: string;
+  clienteDni?: string;
   acopiosVigentes: Acopio[];
   acopioInicial?: Acopio;
   onSaved: (mensaje: string, advertencias: string[]) => void;
@@ -30,12 +33,16 @@ interface RegistrarEntregaModalProps {
 
 export function RegistrarEntregaModal({
   obraId,
+  clienteNombre,
+  clienteDni,
   acopiosVigentes,
   acopioInicial,
   onSaved,
   onCancel,
 }: RegistrarEntregaModalProps) {
+  const flags = getFeatureFlags();
   const [fechaEntrega, setFechaEntrega] = useState(hoyIso());
+  const [retiraTitular, setRetiraTitular] = useState(false);
   const [retiradorNombre, setRetiradorNombre] = useState("");
   const [retiradorDni, setRetiradorDni] = useState("");
   const [observaciones, setObservaciones] = useState("");
@@ -58,16 +65,32 @@ export function RegistrarEntregaModal({
   const [error, setError] = useState<string | null>(null);
   const [shakeKey, setShakeKey] = useState(0);
   const [busy, setBusy] = useState(false);
+  const [confirmDiscard, setConfirmDiscard] = useState(false);
+
+  const solicitarCierre = useCallback(() => {
+    if (busy) {
+      return;
+    }
+    if (flags.confirmarDescarteCarga && lineas.length > 0) {
+      setConfirmDiscard(true);
+      return;
+    }
+    onCancel();
+  }, [busy, flags.confirmarDescarteCarga, lineas.length, onCancel]);
 
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
       if (event.key === "Escape" && !busy) {
-        onCancel();
+        if (confirmDiscard) {
+          setConfirmDiscard(false);
+        } else {
+          solicitarCierre();
+        }
       }
     }
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [busy, onCancel]);
+  }, [busy, confirmDiscard, solicitarCierre]);
 
   useEffect(() => {
     if (debouncedBusquedaProd.trim().length === 0) {
@@ -84,6 +107,14 @@ export function RegistrarEntregaModal({
       active = false;
     };
   }, [debouncedBusquedaProd]);
+
+  function handleToggleTitular(checked: boolean) {
+    setRetiraTitular(checked);
+    if (checked) {
+      setRetiradorNombre(clienteNombre ?? "");
+      setRetiradorDni(clienteDni ?? "");
+    }
+  }
 
   function agregarAcopio(acopio: Acopio) {
     const key = `acopio-${acopio.id}`;
@@ -193,18 +224,45 @@ export function RegistrarEntregaModal({
     onSaved(`Entrega #${res.data.entrega.id} registrada correctamente.`, res.data.advertencias);
   }
 
+  const puedeAutocompletar =
+    flags.autocompletarTitularEntrega &&
+    ((clienteNombre !== undefined && clienteNombre.trim().length > 0) ||
+      (clienteDni !== undefined && clienteDni.trim().length > 0));
+
   return (
-    <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/30 p-4">
-      <dialog
-        open
-        aria-modal="true"
-        aria-label="Registrar entrega"
-        className="anim-pop-in m-0 flex max-h-[90vh] w-full max-w-3xl flex-col rounded-lg border border-[#e5e7eb] bg-white p-0 text-[#1f2937] shadow-xl"
-      >
+    <dialog
+      open
+      aria-modal="true"
+      aria-label="Registrar entrega"
+      className="fixed inset-0 z-50 m-0 flex h-full w-full max-w-none items-center justify-center border-0 bg-black/30 p-4 text-[#1f2937]"
+    >
+      <div className="anim-pop-in flex max-h-[90vh] w-full max-w-3xl flex-col rounded-lg border border-[#d1d5db] bg-white shadow-xl">
         <div className="flex items-center justify-between border-b border-[#e5e7eb] px-6 py-4">
           <h2 className="text-base font-semibold">Registrar entrega de materiales</h2>
-          <CloseButton onClick={onCancel} disabled={busy} />
+          <CloseButton onClick={solicitarCierre} disabled={busy} />
         </div>
+
+        {confirmDiscard && (
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#fed7aa] bg-[#fff7ed] px-6 py-2.5 text-sm text-[#9a3412]">
+            <span>Tenés {lineas.length} ítem(s) cargados. ¿Descartar esta entrega?</span>
+            <div className="flex gap-2">
+              <button
+                type="button"
+                onClick={() => setConfirmDiscard(false)}
+                className="rounded border border-[#fed7aa] bg-white px-2.5 py-1 text-xs font-medium text-[#1f2937]"
+              >
+                Seguir editando
+              </button>
+              <button
+                type="button"
+                onClick={onCancel}
+                className="rounded bg-[#c2410c] px-2.5 py-1 text-xs font-medium text-white"
+              >
+                Descartar
+              </button>
+            </div>
+          </div>
+        )}
 
         <form
           onSubmit={(e) => void handleSubmit(e)}
@@ -214,53 +272,65 @@ export function RegistrarEntregaModal({
             {error !== null && (
               <p
                 key={shakeKey}
-                className="anim-field-shake rounded-md border border-[#fecaca] bg-[#fef2f2] px-3 py-2 text-sm text-[#dc2626]"
+                className="anim-field-shake rounded-md border border-[#fecaca] bg-[#fef2f2] px-3 py-2 text-sm text-[#b91c1c]"
               >
                 {error}
               </p>
             )}
 
+            {puedeAutocompletar && (
+              <label className="flex cursor-pointer items-center gap-2 text-sm font-medium text-[#374151]">
+                <input
+                  type="checkbox"
+                  checked={retiraTitular}
+                  onChange={(e) => handleToggleTitular(e.target.checked)}
+                  className="h-4 w-4 accent-[#c5171a]"
+                />
+                Retira el dueño / titular
+              </label>
+            )}
+
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
               <label className="block text-sm">
-                <span className="font-medium">Fecha</span>
+                <span className="font-medium text-[#1f2937]">Fecha</span>
                 <input
                   type="date"
                   value={fechaEntrega}
                   onChange={(e) => setFechaEntrega(e.target.value)}
-                  className="mt-1 w-full rounded-md border border-[#e5e7eb] bg-[#f9fafb] px-3 py-2 text-sm focus:border-[#c5171a] focus:outline-none"
+                  className="mt-1 w-full rounded-md border border-[#d1d5db] bg-[#f9fafb] px-3 py-2 text-sm focus:border-[#c5171a] focus:outline-none"
                 />
               </label>
               <label className="block text-sm">
-                <span className="font-medium">Retira (nombre)</span>
+                <span className="font-medium text-[#1f2937]">Retira (nombre)</span>
                 <input
                   type="text"
                   placeholder="Nombre y apellido"
                   value={retiradorNombre}
                   onChange={(e) => setRetiradorNombre(e.target.value)}
-                  className="mt-1 w-full rounded-md border border-[#e5e7eb] bg-[#f9fafb] px-3 py-2 text-sm focus:border-[#c5171a] focus:outline-none"
+                  className="mt-1 w-full rounded-md border border-[#d1d5db] bg-[#f9fafb] px-3 py-2 text-sm focus:border-[#c5171a] focus:outline-none"
                 />
               </label>
               <label className="block text-sm">
-                <span className="font-medium">DNI de quien retira</span>
+                <span className="font-medium text-[#1f2937]">DNI de quien retira</span>
                 <input
                   type="text"
                   value={retiradorDni}
                   onChange={(e) => setRetiradorDni(e.target.value)}
-                  className="mt-1 w-full rounded-md border border-[#e5e7eb] bg-[#f9fafb] px-3 py-2 text-sm tabular-nums focus:border-[#c5171a] focus:outline-none"
+                  className="mt-1 w-full rounded-md border border-[#d1d5db] bg-[#f9fafb] px-3 py-2 text-sm tabular-nums focus:border-[#c5171a] focus:outline-none"
                 />
               </label>
             </div>
 
             {acopiosVigentes.length > 0 && (
               <div>
-                <p className="text-sm font-medium">Retirar desde acopios vigentes</p>
+                <p className="text-sm font-medium text-[#1f2937]">Retirar desde acopios vigentes</p>
                 <div className="mt-1.5 flex flex-wrap gap-1.5">
                   {acopiosVigentes.map((ac) => (
                     <button
                       key={ac.id}
                       type="button"
                       onClick={() => agregarAcopio(ac)}
-                      className="btn-tactile rounded-md border border-[#e5e7eb] bg-[#f9fafb] px-2.5 py-1.5 text-xs text-[#1f2937] hover:border-[#c5171a] hover:bg-[#fef2f2]"
+                      className="btn-tactile rounded-md border border-[#d1d5db] bg-[#f9fafb] px-2.5 py-1.5 text-xs text-[#1f2937] hover:border-[#c5171a] hover:bg-[#fef2f2]"
                     >
                       #{ac.id} {ac.producto_descripcion} (disp.{" "}
                       {formatQtyMilli(ac.cantidad_pendiente_m)})
@@ -280,10 +350,10 @@ export function RegistrarEntregaModal({
                 placeholder="Buscar producto del catálogo..."
                 value={busquedaProd}
                 onChange={(e) => setBusquedaProd(e.target.value)}
-                className="mt-1 w-full rounded-md border border-[#e5e7eb] bg-[#f9fafb] px-3 py-2 text-sm focus:border-[#c5171a] focus:outline-none"
+                className="mt-1 w-full rounded-md border border-[#d1d5db] bg-[#f9fafb] px-3 py-2 text-sm focus:border-[#c5171a] focus:outline-none"
               />
               {productos.length > 0 && (
-                <ul className="mt-1 max-h-36 divide-y divide-[#e5e7eb] overflow-y-auto rounded-md border border-[#e5e7eb]">
+                <ul className="mt-1 max-h-36 divide-y divide-[#e5e7eb] overflow-y-auto rounded-md border border-[#d1d5db]">
                   {productos.map((p) => (
                     <li key={p.id}>
                       <button
@@ -294,7 +364,7 @@ export function RegistrarEntregaModal({
                         <span className="font-medium">
                           {p.codigo} - {p.descripcion}
                         </span>
-                        <span className="tabular-nums text-[#6b7280]">
+                        <span className="tabular-nums text-[#4b5563]">
                           {formatMonedaArs(p.precio_con_iva_cts)}
                         </span>
                       </button>
@@ -316,31 +386,31 @@ export function RegistrarEntregaModal({
                         <p className="text-sm font-medium">
                           {linea.acopio !== undefined
                             ? `Acopio #${linea.acopio.id} - ${linea.acopio.producto_descripcion}`
-                            : `Directa - ${linea.producto?.descripcion ?? ""}`}
+                            : `Entrega directa - ${linea.producto?.descripcion ?? ""}`}
                         </p>
                         <button
                           type="button"
                           onClick={() => setLineas((prev) => prev.filter((_, i) => i !== idx))}
-                          className="text-xs font-medium text-[#dc2626] hover:underline"
+                          className="text-xs font-medium text-[#b91c1c] hover:underline"
                         >
                           Quitar
                         </button>
                       </div>
 
                       <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
-                        <label className="text-xs text-[#6b7280]">
+                        <label className="text-xs font-medium text-[#4b5563]">
                           Cantidad
                           <input
                             type="text"
                             inputMode="decimal"
                             value={linea.cantidad}
                             onChange={(e) => actualizarLinea(idx, { cantidad: e.target.value })}
-                            className="mt-1 w-full rounded border border-[#e5e7eb] bg-[#f9fafb] px-2.5 py-1.5 text-sm tabular-nums text-[#1f2937]"
+                            className="mt-1 w-full rounded border border-[#d1d5db] bg-[#f9fafb] px-2.5 py-1.5 text-sm font-normal tabular-nums text-[#1f2937]"
                           />
                         </label>
                         {linea.producto !== undefined && (
                           <>
-                            <label className="text-xs text-[#6b7280]">
+                            <label className="text-xs font-medium text-[#4b5563]">
                               Precio manual c/IVA{" "}
                               {linea.producto.es_precio_comodin ? "(obligatorio)" : "(opcional)"}
                               <input
@@ -350,18 +420,19 @@ export function RegistrarEntregaModal({
                                 onChange={(e) =>
                                   actualizarLinea(idx, { precioManual: e.target.value })
                                 }
-                                className="mt-1 w-full rounded border border-[#e5e7eb] bg-[#f9fafb] px-2.5 py-1.5 text-sm tabular-nums text-[#1f2937]"
+                                className="mt-1 w-full rounded border border-[#d1d5db] bg-[#f9fafb] px-2.5 py-1.5 text-sm font-normal tabular-nums text-[#1f2937]"
                               />
                             </label>
-                            <label className="flex items-end gap-2 pb-1.5 text-xs text-[#1f2937]">
+                            <label className="flex items-end gap-2 pb-1.5 text-xs font-medium text-[#1f2937]">
                               <input
                                 type="checkbox"
                                 checked={linea.usarSaldoACuenta}
                                 onChange={(e) =>
                                   actualizarLinea(idx, { usarSaldoACuenta: e.target.checked })
                                 }
+                                className="accent-[#c5171a]"
                               />
-                              Usar saldo a cuenta (FIFO)
+                              Descontar del saldo a favor disponible
                             </label>
                           </>
                         )}
@@ -387,7 +458,7 @@ export function RegistrarEntregaModal({
                 type="text"
                 value={observaciones}
                 onChange={(e) => setObservaciones(e.target.value)}
-                className="mt-1 w-full rounded-md border border-[#e5e7eb] bg-[#f9fafb] px-3 py-2 text-sm focus:border-[#c5171a] focus:outline-none"
+                className="mt-1 w-full rounded-md border border-[#d1d5db] bg-[#f9fafb] px-3 py-2 text-sm focus:border-[#c5171a] focus:outline-none"
               />
             </label>
           </div>
@@ -396,8 +467,8 @@ export function RegistrarEntregaModal({
             <button
               type="button"
               disabled={busy}
-              onClick={onCancel}
-              className="btn-tactile rounded-md border border-[#e5e7eb] px-4 py-2 text-sm font-medium text-[#1f2937] hover:bg-[#f9fafb] disabled:opacity-50"
+              onClick={solicitarCierre}
+              className="btn-tactile rounded-md border border-[#d1d5db] px-4 py-2 text-sm font-medium text-[#1f2937] hover:bg-[#f9fafb] disabled:opacity-50"
             >
               Cancelar
             </button>
@@ -410,7 +481,7 @@ export function RegistrarEntregaModal({
             </button>
           </div>
         </form>
-      </dialog>
-    </div>
+      </div>
+    </dialog>
   );
 }

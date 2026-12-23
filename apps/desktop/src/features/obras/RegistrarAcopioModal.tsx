@@ -1,5 +1,6 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { CloseButton } from "../../components/CloseButton";
+import { getFeatureFlags } from "../../lib/featureFlags";
 import {
   formatMonedaArs,
   hoyIso,
@@ -39,16 +40,33 @@ export function RegistrarAcopioModal({ obraId, onSaved, onCancel }: RegistrarAco
   const [error, setError] = useState<string | null>(null);
   const [shakeKey, setShakeKey] = useState(0);
   const [busy, setBusy] = useState(false);
+  const [confirmDiscard, setConfirmDiscard] = useState(false);
+  const confirmarDescarte = getFeatureFlags().confirmarDescarteCarga;
+
+  const solicitarCierre = useCallback(() => {
+    if (busy) {
+      return;
+    }
+    if (confirmarDescarte && lineas.length > 0) {
+      setConfirmDiscard(true);
+      return;
+    }
+    onCancel();
+  }, [busy, confirmarDescarte, lineas.length, onCancel]);
 
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
       if (event.key === "Escape" && !busy) {
-        onCancel();
+        if (confirmDiscard) {
+          setConfirmDiscard(false);
+        } else {
+          solicitarCierre();
+        }
       }
     }
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [busy, onCancel]);
+  }, [busy, confirmDiscard, solicitarCierre]);
 
   useEffect(() => {
     let active = true;
@@ -190,17 +208,39 @@ export function RegistrarAcopioModal({ obraId, onSaved, onCancel }: RegistrarAco
   }
 
   return (
-    <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/30 p-4">
-      <dialog
-        open
-        aria-modal="true"
-        aria-label="Registrar acopio"
-        className="anim-pop-in m-0 flex max-h-[90vh] w-full max-w-3xl flex-col rounded-lg border border-[#e5e7eb] bg-white p-0 text-[#1f2937] shadow-xl"
-      >
+    <dialog
+      open
+      aria-modal="true"
+      aria-label="Registrar acopio"
+      className="fixed inset-0 z-50 m-0 flex h-full w-full max-w-none items-center justify-center border-0 bg-black/30 p-4 text-[#1f2937]"
+    >
+      <div className="anim-pop-in flex max-h-[90vh] w-full max-w-3xl flex-col rounded-lg border border-[#d1d5db] bg-white shadow-xl">
         <div className="flex items-center justify-between border-b border-[#e5e7eb] px-6 py-4">
           <h2 className="text-base font-semibold">Nuevo acopio</h2>
-          <CloseButton onClick={onCancel} disabled={busy} />
+          <CloseButton onClick={solicitarCierre} disabled={busy} />
         </div>
+
+        {confirmDiscard && (
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#fed7aa] bg-[#fff7ed] px-6 py-2.5 text-sm text-[#9a3412]">
+            <span>Tenés {lineas.length} ítem(s) cargados. ¿Descartar este acopio?</span>
+            <div className="flex gap-2">
+              <button
+                type="button"
+                onClick={() => setConfirmDiscard(false)}
+                className="rounded border border-[#fed7aa] bg-white px-2.5 py-1 text-xs font-medium text-[#1f2937]"
+              >
+                Seguir editando
+              </button>
+              <button
+                type="button"
+                onClick={onCancel}
+                className="rounded bg-[#c2410c] px-2.5 py-1 text-xs font-medium text-white"
+              >
+                Descartar
+              </button>
+            </div>
+          </div>
+        )}
 
         <form
           onSubmit={(e) => void handleSubmit(e)}
@@ -401,7 +441,7 @@ export function RegistrarAcopioModal({ obraId, onSaved, onCancel }: RegistrarAco
                   checked={aplicarFifo}
                   onChange={(e) => setAplicarFifo(e.target.checked)}
                 />
-                Imputar contra aportes previos en orden FIFO
+                Aplicar saldo a favor disponible (pagos anteriores)
               </label>
             </div>
           </div>
@@ -410,8 +450,8 @@ export function RegistrarAcopioModal({ obraId, onSaved, onCancel }: RegistrarAco
             <button
               type="button"
               disabled={busy}
-              onClick={onCancel}
-              className="btn-tactile rounded-md border border-[#e5e7eb] px-4 py-2 text-sm font-medium text-[#1f2937] hover:bg-[#f9fafb] disabled:opacity-50"
+              onClick={solicitarCierre}
+              className="btn-tactile rounded-md border border-[#d1d5db] px-4 py-2 text-sm font-medium text-[#1f2937] hover:bg-[#f9fafb] disabled:opacity-50"
             >
               Cancelar
             </button>
@@ -424,7 +464,7 @@ export function RegistrarAcopioModal({ obraId, onSaved, onCancel }: RegistrarAco
             </button>
           </div>
         </form>
-      </dialog>
-    </div>
+      </div>
+    </dialog>
   );
 }
