@@ -12,10 +12,16 @@ export interface DatosMensajeEntrega {
   items: ReadonlyArray<ItemMensajeEntrega>;
 }
 
+export interface AcopioPendienteMensaje {
+  descripcion: string;
+  cantidad_pendiente_m: number;
+}
+
 export interface DatosMensajeResumenObra {
   obra_nombre: string;
   saldo_acopios_cts: number;
   saldo_entregas_directas_cts: number;
+  acopios_pendientes?: ReadonlyArray<AcopioPendienteMensaje>;
 }
 
 /** Normaliza teléfonos argentinos al formato E.164 sin `+` para `wa.me` (`549...`). */
@@ -56,17 +62,33 @@ export function formatearMensajeEntrega(datos: DatosMensajeEntrega): string {
   ].join("\n");
 }
 
+const MAX_ACOPIOS_EN_MENSAJE = 12;
+
 export function formatearMensajeResumenObra(datos: DatosMensajeResumenObra): string {
-  return [
+  const lineas = [
     "*Resumen de Cuenta - Pedemonte Materiales*",
     "",
     `Obra: *${datos.obra_nombre}*`,
     `Saldo de acopios: *${formatMonedaArs(datos.saldo_acopios_cts)}*`,
     `Entregas directas / deuda: *${formatMonedaArs(datos.saldo_entregas_directas_cts)}*`,
-    "",
-    "Adjuntamos el detalle actualizado en PDF.",
-    "Gracias por su confianza.",
-  ].join("\n");
+  ];
+
+  const pendientes = datos.acopios_pendientes ?? [];
+  if (pendientes.length > 0) {
+    lineas.push("", "*Acopios pendientes de retiro:*");
+    for (const item of pendientes.slice(0, MAX_ACOPIOS_EN_MENSAJE)) {
+      lineas.push(
+        `• ${item.descripcion} (pendiente: ${formatQtyMilli(item.cantidad_pendiente_m)})`,
+      );
+    }
+    const restantes = pendientes.length - MAX_ACOPIOS_EN_MENSAJE;
+    if (restantes > 0) {
+      lineas.push(`• ... y ${restantes} materiales más.`);
+    }
+  }
+
+  lineas.push("", "Gracias por su confianza.");
+  return lineas.join("\n");
 }
 
 export function buildWhatsAppUrl(telefono: string, mensaje: string): string | null {

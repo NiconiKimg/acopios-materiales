@@ -159,10 +159,17 @@ export function ObraDetalleView({
     if (resumen === null) {
       return;
     }
+    const acopiosPendientes = resumen.acopios
+      .filter((a) => a.estado === "VIGENTE" && a.cantidad_pendiente_m > 0)
+      .map((a) => ({
+        descripcion: a.producto_descripcion,
+        cantidad_pendiente_m: a.cantidad_pendiente_m,
+      }));
     const mensaje = formatearMensajeResumenObra({
       obra_nombre: resumen.obra.nombre,
       saldo_acopios_cts: resumen.saldo_acopios_cts,
       saldo_entregas_directas_cts: resumen.saldo_entregas_directas_cts,
+      acopios_pendientes: acopiosPendientes,
     });
     const url = buildWhatsAppUrl(clienteTelefono, mensaje);
     if (url === null) {

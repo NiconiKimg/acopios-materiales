@@ -142,23 +142,62 @@ fn seleccionar_carpeta(inicial: Option<String>) -> Option<String> {
     }
 }
 
-#[tauri::command]
-fn abrir_url_externa(url: String) -> Result<(), String> {
+fn validar_url_whatsapp(url: &str) -> Result<&str, String> {
     let trimmed = url.trim();
     if !trimmed.starts_with("https://wa.me/") {
         return Err("Solo se permite abrir enlaces de WhatsApp (https://wa.me/).".to_owned());
     }
+    if trimmed.chars().any(char::is_control) {
+        return Err("El enlace de WhatsApp contiene caracteres no permitidos.".to_owned());
+    }
+    if trimmed.len() > 4096 {
+        return Err("El enlace de WhatsApp supera la longitud máxima permitida.".to_owned());
+    }
+    Ok(trimmed)
+}
+
+#[tauri::command]
+fn abrir_url_externa(url: String) -> Result<(), String> {
+    let trimmed = validar_url_whatsapp(&url)?;
     #[cfg(target_os = "windows")]
     {
-        use std::process::Command;
-        Command::new("explorer.exe")
-            .arg(trimmed)
-            .spawn()
-            .map_err(|err| format!("No se pudo abrir WhatsApp: {err}"))?;
+        #[link(name = "shell32")]
+        unsafe extern "system" {
+            fn ShellExecuteW(
+                hwnd: *mut std::ffi::c_void,
+                lp_operation: *const u16,
+                lp_file: *const u16,
+                lp_parameters: *const u16,
+                lp_directory: *const u16,
+                n_show_cmd: i32,
+            ) -> isize;
+        }
+
+        const SW_SHOWNORMAL: i32 = 1;
+        let op: Vec<u16> = "open".encode_utf16().chain(std::iter::once(0)).collect();
+        let target: Vec<u16> = trimmed.encode_utf16().chain(std::iter::once(0)).collect();
+
+        // Se invoca ShellExecuteW en lugar de explorer.exe porque explorer cae en Documentos con URLs wa.me largas o con query string.
+        let code = unsafe {
+            ShellExecuteW(
+                std::ptr::null_mut(),
+                op.as_ptr(),
+                target.as_ptr(),
+                std::ptr::null(),
+                std::ptr::null(),
+                SW_SHOWNORMAL,
+            )
+        };
+        if code <= 32 {
+            return Err(format!(
+                "No se pudo abrir WhatsApp (código Windows {code})."
+            ));
+        }
         Ok(())
     }
     #[cfg(not(target_os = "windows"))]
     {
+        let _ = trimmed;
         Err("Apertura externa no soportada en este sistema operativo.".to_owned())
     }
 }
@@ -182,7 +221,7 @@ pub fn run() {
 
 #[cfg(test)]
 mod tests {
-    use super::resolve_hostname;
+    use super::{resolve_hostname, validar_url_whatsapp};
 
     #[test]
     fn resuelve_nombre_de_equipo_con_fallback_seguro() {
@@ -199,5 +238,20 @@ mod tests {
             "equipo-desconocido"
         );
         assert_eq!(resolve_hostname(None, None), "equipo-desconocido");
+    }
+
+    #[test]
+    fn valida_enlaces_whatsapp_permitidos_y_rechaza_invalidos() {
+        assert_eq!(
+            validar_url_whatsapp("  https://wa.me/5493412715034?text=Hola%20mundo  "),
+            Ok("https://wa.me/5493412715034?text=Hola%20mundo")
+        );
+        assert!(validar_url_whatsapp("http://wa.me/5493412715034").is_err());
+        assert!(validar_url_whatsapp("file:///C:/Windows/System32").is_err());
+        assert!(validar_url_whatsapp(r"C:\Users\cliente").is_err());
+        assert!(validar_url_whatsapp("https://wa.me/5493412715034?text=a\0b").is_err());
+        assert!(validar_url_whatsapp("https://wa.me/5493412715034?text=a\nb").is_err());
+        let demasiado_larga = format!("https://wa.me/5493412715034?text={}", "a".repeat(4100));
+        assert!(validar_url_whatsapp(&demasiado_larga).is_err());
     }
 }
