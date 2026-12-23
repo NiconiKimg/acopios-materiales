@@ -2,7 +2,7 @@
 
 Guía propuesta para instalar y configurar el sistema en las **3 computadoras Windows** de Pedemonte Materiales con la menor intervención técnica posible ([DEC-001](../01-business/decisions-and-open-issues.md#dec-001---operación-en-red-local-con-tres-equipos-windows), [DEC-002](../01-business/decisions-and-open-issues.md#dec-002---servicio-central-y-base-de-datos-centralizada), [DEC-023](../01-business/decisions-and-open-issues.md#dec-023---separación-de-servidor-y-cliente-en-un-mismo-cargo-workspace)).
 
-> **Dependencia técnica:** Los detalles específicos del motor de base de datos (SQLite gestionado exclusivamente por `pedemonte-server` frente a PostgreSQL local) se cerrarán al resolver [DEC-013](../01-business/decisions-and-open-issues.md#dec-013---selección-del-stack-tecnológico-definitivo).
+> **Estado:** Implementado sobre **SQLite 3 en modo WAL** gestionado exclusivamente por `pedemonte-server` (`DEC-013` `VALIDATED`).
 
 ## Índice
 
@@ -20,6 +20,18 @@ Según la propuesta [ADR-001](../05-architecture/decisions/ADR-001-arquitectura-
 
 1. `pedemonte-server` (servicio HTTP/JSON sin interfaz, instalado únicamente en la PC Principal).
 2. `Pedemonte Materiales Setup.exe` (aplicación cliente Tauri liviana, instalada en las 3 PCs).
+
+### Tamaños medidos en build de release (`v0.1.0`)
+
+Con `lto = true`, `panic = "abort"`, `opt-level = "s"`, `strip = true`, compresión NSIS `lzma` y code-splitting de vistas secundarias en frontend:
+
+| Artefacto | Tamaño sin comprimir | Paquete de distribución |
+| :--- | :---: | :---: |
+| `pedemonte-server` (`pedemonte-server.exe`) | 4,43 MiB | 2,29 MiB (`.zip` con scripts) |
+| `pedemonte-desktop` (`pedemonte-desktop.exe`) | 3,17 MiB | 1,21 MiB (instalador NSIS) |
+| Chunk inicial de frontend (`dist/assets/index-*.js`) | 356,42 kB | 99,54 kB (gzip) |
+
+En una PC cliente se descarga únicamente **1,21 MiB**; en la PC Principal (servidor + cliente), **3,50 MiB** en total.
 
 ```mermaid
 flowchart LR
