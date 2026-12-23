@@ -215,6 +215,7 @@ pub fn build_router(state: AppState) -> Router {
             "/backups",
             get(backups::listar_backups_handler).post(backups::crear_backup_manual_handler),
         )
+        .route("/backups/eliminar", post(backups::eliminar_backups_handler))
         .route(
             "/backups/{id}/descargar",
             get(backups::descargar_backup_handler),

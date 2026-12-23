@@ -187,13 +187,17 @@ export function InicioView({ onNavigate, onOpenObra }: InicioViewProps) {
               días.
             </p>
           ) : (
-            <div className="max-w-4xl space-y-6">
-              {alertas !== null && alertas.obras_con_deuda.length > 0 && (
-                <section>
-                  <h2 className="text-xs font-semibold uppercase tracking-wide text-[#b91c1c]">
-                    Obras con deuda o entregas directas pendientes ({alertas.obras_con_deuda.length}
-                    )
-                  </h2>
+            <div className="grid max-w-6xl grid-cols-1 gap-8 lg:grid-cols-2">
+              <section>
+                <h2 className="text-xs font-semibold uppercase tracking-wide text-[#b91c1c]">
+                  Obras con deuda o entregas directas pendientes (
+                  {alertas?.obras_con_deuda.length ?? 0})
+                </h2>
+                {alertas === null || alertas.obras_con_deuda.length === 0 ? (
+                  <p className="mt-2 border-t border-[#d1d5db] pt-3 text-sm text-[#4b5563]">
+                    Sin obras con deuda pendiente.
+                  </p>
+                ) : (
                   <ul className="mt-2 divide-y divide-[#d1d5db] border-t border-b border-[#d1d5db]">
                     {alertas.obras_con_deuda.map((item) => (
                       <li key={item.obra_id}>
@@ -215,14 +219,18 @@ export function InicioView({ onNavigate, onOpenObra }: InicioViewProps) {
                       </li>
                     ))}
                   </ul>
-                </section>
-              )}
+                )}
+              </section>
 
-              {alertas !== null && alertas.acopios_antiguos.length > 0 && (
-                <section>
-                  <h2 className="text-xs font-semibold uppercase tracking-wide text-[#c2410c]">
-                    Acopios sin retiros hace +90 días ({alertas.acopios_antiguos.length})
-                  </h2>
+              <section>
+                <h2 className="text-xs font-semibold uppercase tracking-wide text-[#c2410c]">
+                  Acopios sin retiros hace +90 días ({alertas?.acopios_antiguos.length ?? 0})
+                </h2>
+                {alertas === null || alertas.acopios_antiguos.length === 0 ? (
+                  <p className="mt-2 border-t border-[#d1d5db] pt-3 text-sm text-[#4b5563]">
+                    Todos los acopios tienen movimiento reciente.
+                  </p>
+                ) : (
                   <ul className="mt-2 divide-y divide-[#d1d5db] border-t border-b border-[#d1d5db]">
                     {alertas.acopios_antiguos.map((item) => (
                       <li key={item.acopio_id}>
@@ -247,8 +255,8 @@ export function InicioView({ onNavigate, onOpenObra }: InicioViewProps) {
                       </li>
                     ))}
                   </ul>
-                </section>
-              )}
+                )}
+              </section>
             </div>
           )
         ) : tab === "movimientos" ? (

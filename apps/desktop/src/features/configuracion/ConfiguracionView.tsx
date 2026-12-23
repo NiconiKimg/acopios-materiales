@@ -10,6 +10,7 @@ import {
   buscarActualizaciones,
   crearBackupManual,
   descubrirServidoresLan,
+  eliminarBackups,
   exportarBackup,
   formatBytes,
   listarBackups,
@@ -60,6 +61,9 @@ export function ConfiguracionView({ serverStatus, onServerUrlChanged }: Configur
 
   const [backupsData, setBackupsData] = useState<ListadoBackupsResponse | null>(null);
   const [creatingBackup, setCreatingBackup] = useState(false);
+  const [selectedBackupIds, setSelectedBackupIds] = useState<number[]>([]);
+  const [confirmDeleteBackups, setConfirmDeleteBackups] = useState(false);
+  const [deletingBackups, setDeletingBackups] = useState(false);
   const [restoreTarget, setRestoreTarget] = useState<RegistroBackup | null>(null);
   const [restoringBackup, setRestoringBackup] = useState(false);
 
@@ -177,6 +181,29 @@ export function ConfiguracionView({ serverStatus, onServerUrlChanged }: Configur
     }
     notify(res.data.mensaje, "success", 5200);
     onServerUrlChanged?.();
+    void cargarBackups();
+  }
+
+  function toggleBackupSelection(id: number) {
+    setSelectedBackupIds((prev) =>
+      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id],
+    );
+  }
+
+  async function handleConfirmarEliminarBackups() {
+    if (selectedBackupIds.length === 0) {
+      return;
+    }
+    setDeletingBackups(true);
+    const res = await eliminarBackups(selectedBackupIds);
+    setDeletingBackups(false);
+    setConfirmDeleteBackups(false);
+    if (!res.ok) {
+      notify(res.error, "error");
+      return;
+    }
+    setSelectedBackupIds([]);
+    notify(res.data.mensaje, "success");
     void cargarBackups();
   }
 
@@ -398,17 +425,30 @@ export function ConfiguracionView({ serverStatus, onServerUrlChanged }: Configur
               <div>
                 <h2 className="text-sm font-semibold text-[#111827]">Backups y recuperación</h2>
                 <p className="mt-0.5 text-xs text-[#4b5563]">
-                  Respaldos diarios automáticos con verificación SHA-256 e integridad SQLite.
+                  Respaldos diarios con rotación automática (conserva los últimos 14 diarios
+                  borrando los más antiguos). Siempre se mantiene al menos 1 backup válido.
                 </p>
               </div>
-              <button
-                type="button"
-                disabled={creatingBackup || !conectado}
-                onClick={() => void handleCrearBackup()}
-                className="btn-tactile rounded-md bg-[#c5171a] px-3.5 py-2 text-xs font-medium text-white hover:bg-[#a81215] disabled:opacity-40"
-              >
-                {creatingBackup ? "Generando..." : "Crear backup ahora"}
-              </button>
+              <div className="flex items-center gap-2">
+                {selectedBackupIds.length > 0 && (
+                  <button
+                    type="button"
+                    disabled={deletingBackups}
+                    onClick={() => setConfirmDeleteBackups(true)}
+                    className="btn-tactile rounded-md border border-[#fecaca] bg-[#fef2f2] px-3 py-2 text-xs font-medium text-[#b91c1c] hover:bg-[#fee2e2] disabled:opacity-40"
+                  >
+                    Eliminar seleccionados ({selectedBackupIds.length})
+                  </button>
+                )}
+                <button
+                  type="button"
+                  disabled={creatingBackup || !conectado}
+                  onClick={() => void handleCrearBackup()}
+                  className="btn-tactile rounded-md bg-[#c5171a] px-3.5 py-2 text-xs font-medium text-white hover:bg-[#a81215] disabled:opacity-40"
+                >
+                  {creatingBackup ? "Generando..." : "Crear backup ahora"}
+                </button>
+              </div>
             </div>
 
             {backupsData?.alerta_sin_backup_reciente && (
@@ -434,6 +474,24 @@ export function ConfiguracionView({ serverStatus, onServerUrlChanged }: Configur
               <table className="mt-4 w-full text-left text-sm">
                 <thead className="border-b border-[#d1d5db] text-xs font-semibold text-[#374151]">
                   <tr>
+                    <th className="w-8 py-2.5 pr-2">
+                      <input
+                        type="checkbox"
+                        aria-label="Seleccionar todos los backups"
+                        checked={
+                          backupsData.items.length > 0 &&
+                          selectedBackupIds.length === backupsData.items.length
+                        }
+                        onChange={(e) => {
+                          if (e.target.checked) {
+                            setSelectedBackupIds(backupsData.items.map((item) => item.id));
+                          } else {
+                            setSelectedBackupIds([]);
+                          }
+                        }}
+                        className="h-3.5 w-3.5 accent-[#c5171a]"
+                      />
+                    </th>
                     <th className="py-2.5 pr-3">Fecha y hora</th>
                     <th className="py-2.5 pr-3">Tipo</th>
                     <th className="py-2.5 pr-3">Esquema</th>
@@ -445,6 +503,15 @@ export function ConfiguracionView({ serverStatus, onServerUrlChanged }: Configur
                 <tbody className="divide-y divide-[#d1d5db]">
                   {backupsData.items.map((item) => (
                     <tr key={item.id} className="transition-colors hover:bg-[#e5e7eb]/60">
+                      <td className="py-2.5 pr-2">
+                        <input
+                          type="checkbox"
+                          aria-label={`Seleccionar backup ${item.nombre_archivo}`}
+                          checked={selectedBackupIds.includes(item.id)}
+                          onChange={() => toggleBackupSelection(item.id)}
+                          className="h-3.5 w-3.5 accent-[#c5171a]"
+                        />
+                      </td>
                       <td className="py-2.5 pr-3 text-xs tabular-nums text-[#374151]">
                         {formatFechaHora(item.fecha_hora)}
                       </td>
@@ -710,6 +777,18 @@ export function ConfiguracionView({ serverStatus, onServerUrlChanged }: Configur
           busy={restoringBackup}
           onConfirm={() => void handleConfirmarRestauracion()}
           onCancel={() => setRestoreTarget(null)}
+        />
+      )}
+
+      {confirmDeleteBackups && (
+        <ConfirmDialog
+          title="Eliminar backups seleccionados"
+          description={`Se eliminarán permanentemente ${selectedBackupIds.length} ${selectedBackupIds.length === 1 ? "backup" : "backups"} del disco. El servidor conservará siempre al menos 1 copia válida.`}
+          confirmLabel="Eliminar"
+          danger
+          busy={deletingBackups}
+          onConfirm={() => void handleConfirmarEliminarBackups()}
+          onCancel={() => setConfirmDeleteBackups(false)}
         />
       )}
     </div>

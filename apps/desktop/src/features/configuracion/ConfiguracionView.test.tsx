@@ -9,6 +9,32 @@ afterEach(() => {
 });
 
 function mockConfigFetch() {
+  const backups = [
+    {
+      id: 1,
+      ruta_archivo: "C:/backups/bkp-1.db",
+      nombre_archivo: "bkp-1.db",
+      tamano_bytes: 2048,
+      sha256: "a".repeat(64),
+      version_esquema: "0003",
+      tipo: "MANUAL",
+      estado: "OK",
+      detalle_error: null,
+      fecha_hora: "2026-12-23T12:00:00Z",
+    },
+    {
+      id: 2,
+      ruta_archivo: "C:/backups/bkp-2.db",
+      nombre_archivo: "bkp-2.db",
+      tamano_bytes: 2048,
+      sha256: "b".repeat(64),
+      version_esquema: "0003",
+      tipo: "AUTOMATICO_DIARIO",
+      estado: "OK",
+      detalle_error: null,
+      fecha_hora: "2026-12-22T12:00:00Z",
+    },
+  ];
   vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
     const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
     if (url.endsWith("/configuracion")) {
@@ -26,19 +52,28 @@ function mockConfigFetch() {
         { status: 200 },
       );
     }
+    if (url.endsWith("/backups/eliminar") && init?.method === "POST") {
+      return new Response(
+        JSON.stringify({
+          eliminados: 1,
+          mensaje: "Se eliminó 1 backup.",
+        }),
+        { status: 200 },
+      );
+    }
     if (url.endsWith("/backups") && init?.method === "POST") {
       return new Response(
         JSON.stringify({
-          id: 1,
-          ruta_archivo: "C:/backups/bkp.db",
-          nombre_archivo: "bkp.db",
+          id: 3,
+          ruta_archivo: "C:/backups/bkp-3.db",
+          nombre_archivo: "bkp-3.db",
           tamano_bytes: 2048,
-          sha256: "a".repeat(64),
+          sha256: "c".repeat(64),
           version_esquema: "0003",
           tipo: "MANUAL",
           estado: "OK",
           detalle_error: null,
-          fecha_hora: "2026-12-23T12:00:00Z",
+          fecha_hora: "2026-12-23T14:00:00Z",
         }),
         { status: 201 },
       );
@@ -46,7 +81,7 @@ function mockConfigFetch() {
     if (url.endsWith("/backups")) {
       return new Response(
         JSON.stringify({
-          items: [],
+          items: backups,
           carpeta_backups: "C:/backups",
           ultimo_backup_ok: null,
           alerta_sin_backup_reciente: true,
@@ -65,7 +100,7 @@ function mockConfigFetch() {
         { status: 200 },
       );
     }
-    if (url.endsWith("/latest.json")) {
+    if (url.endsWith("/latest.json") || url.endsWith("/releases/latest")) {
       return new Response("", { status: 404 });
     }
     return new Response(JSON.stringify({}), { status: 404 });
@@ -99,6 +134,12 @@ describe("ConfiguracionView", () => {
     ).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Crear backup ahora" }));
     expect(await screen.findByText(/Backup verificado creado/i)).toBeInTheDocument();
+
+    const checkbox = await screen.findByLabelText("Seleccionar backup bkp-2.db");
+    fireEvent.click(checkbox);
+    fireEvent.click(screen.getByRole("button", { name: "Eliminar seleccionados (1)" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Eliminar" }));
+    expect((await screen.findAllByText(/Se eliminó 1 backup\./i)).length).toBeGreaterThanOrEqual(1);
 
     fireEvent.click(screen.getByRole("button", { name: "Conexión y actualizaciones" }));
     expect(await screen.findByText("Conectado al servidor")).toBeInTheDocument();

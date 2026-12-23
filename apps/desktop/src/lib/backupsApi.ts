@@ -45,7 +45,7 @@ export interface EstadoActualizacion {
 }
 
 const GITHUB_LATEST_URL =
-  "https://github.com/NiconiKimg/acopios-materiales/releases/latest/download/latest.json";
+  "https://api.github.com/repos/NiconiKimg/acopios-materiales/releases/latest";
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null;
@@ -204,6 +204,34 @@ export function exportarBackup(
   return descargarArchivo(`/backups/${id}/descargar`, filename, baseUrl);
 }
 
+export async function eliminarBackups(
+  ids: number[],
+  baseUrl: string = getServerUrl(),
+): Promise<ApiResult<{ eliminados: number; mensaje: string }>> {
+  const normalizedUrl = baseUrl.replace(/\/+$/, "");
+  try {
+    const response = await fetch(`${normalizedUrl}/backups/eliminar`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ ids }),
+    });
+    const raw: unknown = await response.json().catch(() => null);
+    if (!response.ok) {
+      const msg =
+        isRecord(raw) && isString(raw.error)
+          ? raw.error
+          : `No se pudieron eliminar los backups (código ${response.status})`;
+      return { ok: false, error: msg };
+    }
+    if (!isRecord(raw) || !isNumber(raw.eliminados) || !isString(raw.mensaje)) {
+      return { ok: false, error: "Respuesta inválida al eliminar backups." };
+    }
+    return { ok: true, data: { eliminados: raw.eliminados, mensaje: raw.mensaje } };
+  } catch {
+    return { ok: false, error: "No se pudo conectar con el servidor local." };
+  }
+}
+
 interface TauriInternalsWindow {
   __TAURI_INTERNALS__?: {
     invoke?: (cmd: string, args?: Record<string, unknown>) => Promise<unknown>;
@@ -280,13 +308,22 @@ async function fetchLatestManifest(url: string, timeoutMs = 3500): Promise<Manif
       return { kind: "offline" };
     }
     const raw: unknown = await res.json().catch(() => null);
-    if (!isRecord(raw) || !isString(raw.version)) {
+    if (!isRecord(raw)) {
       return { kind: "not_found" };
     }
+    const rawVersion = isString(raw.version)
+      ? raw.version
+      : isString(raw.tag_name)
+        ? raw.tag_name
+        : null;
+    if (rawVersion === null) {
+      return { kind: "not_found" };
+    }
+    const rawNotes = isString(raw.notes) ? raw.notes : isString(raw.body) ? raw.body : null;
     return {
       kind: "ok",
-      version: raw.version.replace(/^v/i, ""),
-      notes: isString(raw.notes) ? raw.notes : null,
+      version: rawVersion.replace(/^v/i, ""),
+      notes: rawNotes,
     };
   } catch {
     return { kind: "offline" };

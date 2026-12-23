@@ -52,6 +52,17 @@ pub struct ResultadoRestauracion {
     pub schema_version: String,
 }
 
+#[derive(Debug, Clone, Deserialize)]
+pub struct EliminarBackupsPayload {
+    pub ids: Vec<i64>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ResultadoEliminarBackups {
+    pub eliminados: usize,
+    pub mensaje: String,
+}
+
 struct MaintenanceGuard {
     state: AppState,
 }
@@ -876,4 +887,94 @@ async fn rollback_from_emergency(
     let restored_pool = init_pool(db_url).await.map_err(|err| err.to_string())?;
     state.swap_pool(restored_pool);
     Ok(())
+}
+
+pub async fn eliminar_backups_handler(
+    State(state): State<AppState>,
+    Json(payload): Json<EliminarBackupsPayload>,
+) -> Result<Json<ResultadoEliminarBackups>, (StatusCode, Json<serde_json::Value>)> {
+    let mut ids: Vec<i64> = payload.ids;
+    ids.sort_unstable();
+    ids.dedup();
+
+    if ids.is_empty() {
+        return Err((
+            StatusCode::BAD_REQUEST,
+            Json(serde_json::json!({ "error": "Seleccioná al menos un backup para eliminar." })),
+        ));
+    }
+
+    let pool = state.pool();
+    let total_ok: i64 =
+        sqlx::query_scalar("SELECT COUNT(*) FROM registros_backup WHERE estado = 'OK'")
+            .fetch_one(&pool)
+            .await
+            .map_err(|err| {
+                (
+                    StatusCode::INTERNAL_SERVER_ERROR,
+                    Json(serde_json::json!({ "error": err.to_string() })),
+                )
+            })?;
+
+    let mut targets: Vec<(i64, String, String)> = Vec::new();
+    for id in &ids {
+        let row: Option<(i64, String, String)> =
+            sqlx::query_as("SELECT id, ruta_archivo, estado FROM registros_backup WHERE id = ?")
+                .bind(id)
+                .fetch_optional(&pool)
+                .await
+                .map_err(|err| {
+                    (
+                        StatusCode::INTERNAL_SERVER_ERROR,
+                        Json(serde_json::json!({ "error": err.to_string() })),
+                    )
+                })?;
+        if let Some(found) = row {
+            targets.push(found);
+        }
+    }
+
+    let ok_to_delete = targets
+        .iter()
+        .filter(|(_, _, estado)| estado == "OK")
+        .count() as i64;
+    if total_ok > 0 && total_ok - ok_to_delete < 1 {
+        return Err((
+            StatusCode::BAD_REQUEST,
+            Json(serde_json::json!({
+                "error": "Debe quedar al menos 1 backup válido guardado. Desmarcá uno para continuar."
+            })),
+        ));
+    }
+
+    let mut eliminados = 0_usize;
+    for (id, ruta, _) in targets {
+        let p = Path::new(&ruta);
+        let _ = fs::remove_file(p);
+        let _ = fs::remove_file(sidecar_sha256_path(p));
+        let deleted = sqlx::query("DELETE FROM registros_backup WHERE id = ?")
+            .bind(id)
+            .execute(&pool)
+            .await
+            .map_err(|err| {
+                (
+                    StatusCode::INTERNAL_SERVER_ERROR,
+                    Json(serde_json::json!({ "error": err.to_string() })),
+                )
+            })?;
+        if deleted.rows_affected() > 0 {
+            eliminados += 1;
+        }
+    }
+
+    let mensaje = if eliminados == 1 {
+        "Se eliminó 1 backup.".to_owned()
+    } else {
+        format!("Se eliminaron {eliminados} backups.")
+    };
+
+    Ok(Json(ResultadoEliminarBackups {
+        eliminados,
+        mensaje,
+    }))
 }

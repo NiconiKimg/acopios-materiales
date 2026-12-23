@@ -365,3 +365,62 @@ async fn descubrimiento_lan_udp_y_actualizaciones_locales() {
     pool.close().await;
     let _ = fs::remove_dir_all(&dir);
 }
+
+#[tokio::test]
+async fn eliminar_backups_seleccionados_protege_ultimo_valido() {
+    let dir = temp_dir("eliminar");
+    let db_path = dir.join("pedemonte.db");
+    let db_url = format!("sqlite://{}", db_path.to_string_lossy().replace('\\', "/"));
+    let pool = init_pool(&db_url).await.expect("pool inicial");
+
+    let b1 = crear_backup(&pool, &dir, "MANUAL").await.expect("bkp 1");
+    let b2 = crear_backup(&pool, &dir, "MANUAL").await.expect("bkp 2");
+
+    let app = build_router(AppState::with_paths(pool.clone(), db_url, dir.clone()));
+
+    // Intentar borrar todos los backups validos debe rechazarse con 400.
+    let res_all = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method("POST")
+                .uri("/backups/eliminar")
+                .header("Content-Type", "application/json")
+                .body(Body::from(
+                    serde_json::json!({ "ids": [b1.id, b2.id] }).to_string(),
+                ))
+                .expect("request"),
+        )
+        .await
+        .expect("respuesta");
+    assert_eq!(res_all.status(), StatusCode::BAD_REQUEST);
+    assert!(std::path::Path::new(&b1.ruta_archivo).exists());
+    assert!(std::path::Path::new(&b2.ruta_archivo).exists());
+
+    // Borrar solo 1 de los 2 validos debe funcionar y eliminar archivo del disco.
+    let res_one = app
+        .oneshot(
+            Request::builder()
+                .method("POST")
+                .uri("/backups/eliminar")
+                .header("Content-Type", "application/json")
+                .body(Body::from(
+                    serde_json::json!({ "ids": [b1.id] }).to_string(),
+                ))
+                .expect("request"),
+        )
+        .await
+        .expect("respuesta");
+    assert_eq!(res_one.status(), StatusCode::OK);
+    assert!(!std::path::Path::new(&b1.ruta_archivo).exists());
+    assert!(std::path::Path::new(&b2.ruta_archivo).exists());
+
+    let remaining: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM registros_backup")
+        .fetch_one(&pool)
+        .await
+        .expect("conteo");
+    assert_eq!(remaining, 1);
+
+    pool.close().await;
+    let _ = fs::remove_dir_all(&dir);
+}
