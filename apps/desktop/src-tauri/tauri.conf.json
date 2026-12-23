@@ -22,17 +22,26 @@
       }
     ],
     "security": {
-      "csp": "default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; connect-src 'self' http://127.0.0.1:* http://localhost:* http://192.168.*.*:* http://10.*.*.*:*"
+      "csp": "default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; frame-src 'self' blob:; object-src 'self' blob:; connect-src 'self' http://127.0.0.1:* http://localhost:* http://192.168.*.*:* http://10.*.*.*:* http://172.16.*.*:* http://*:3030 https://api.github.com https://github.com https://objects.githubusercontent.com"
     }
   },
   "bundle": {
     "active": true,
     "targets": ["nsis"],
+    "createUpdaterArtifacts": true,
     "icon": [
       "icons/32x32.png",
       "icons/128x128.png",
       "icons/icon.png",
       "icons/icon.ico"
     ]
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IEU3Mjc3OTlBQUY4ODdGRkYKUldUL2Y0aXZtbmtuNS9EdDZML2NmQWRSU1Q2dVNPYUtNbnlxQVVaejFncVlvWG0wSGRld0tVVGIK",
+      "endpoints": [
+        "https://github.com/NiconiKimg/acopios-materiales/releases/latest/download/latest.json"
+      ]
+    }
   }
 }

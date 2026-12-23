@@ -12,7 +12,7 @@ import {
   formatMonedaArs,
   formatQtyMilli,
 } from "../../lib/formatters";
-import { buildWhatsAppUrl, formatearMensajeEntrega } from "../../lib/whatsapp";
+import { abrirWhatsAppUrl, buildWhatsAppUrl, formatearMensajeEntrega } from "../../lib/whatsapp";
 import {
   type DetalleCompletoEntrega,
   type EntregaListaItem,
@@ -101,35 +101,52 @@ export function EntregasView() {
     });
   }
 
+  async function enviarWhatsAppDesdeDetalle(data: DetalleCompletoEntrega) {
+    const itemsMsg = [
+      ...data.detalles.map((d) => ({
+        descripcion: d.producto_descripcion,
+        cantidad_m: d.cantidad_m,
+      })),
+      ...data.entregas_directas.map((ed) => ({
+        descripcion: ed.producto_descripcion,
+        cantidad_m: ed.cantidad_m,
+      })),
+    ];
+    const msg = formatearMensajeEntrega({
+      fecha_entrega: data.entrega.fecha_entrega,
+      obra_nombre: data.obra_nombre,
+      retirador_nombre: data.entrega.retirador_nombre,
+      items: itemsMsg,
+    });
+    const url = buildWhatsAppUrl(data.cliente_telefono, msg);
+    if (url === null) {
+      void copyToClipboard(msg);
+      notify(
+        "El cliente no tiene teléfono válido. Mensaje copiado al portapapeles.",
+        "warning",
+        4800,
+      );
+      return;
+    }
+    const opened = await abrirWhatsAppUrl(url);
+    if (!opened) {
+      void copyToClipboard(msg);
+      notify(
+        "No se pudo abrir WhatsApp automáticamente. Mensaje copiado al portapapeles.",
+        "warning",
+      );
+      return;
+    }
+    notify("Abriendo WhatsApp con el comprobante de entrega.", "info");
+  }
+
   async function enviarWhatsAppEntrega(id: number) {
     const res = await obtenerEntrega(id);
     if (!res.ok) {
       notify(res.error, "error");
       return;
     }
-    const itemsMsg = [
-      ...res.data.detalles.map((d) => ({
-        descripcion: d.producto_descripcion,
-        cantidad_m: d.cantidad_m,
-      })),
-      ...res.data.entregas_directas.map((ed) => ({
-        descripcion: ed.producto_descripcion,
-        cantidad_m: ed.cantidad_m,
-      })),
-    ];
-    const msg = formatearMensajeEntrega({
-      fecha_entrega: res.data.entrega.fecha_entrega,
-      obra_nombre: res.data.obra_nombre,
-      retirador_nombre: res.data.entrega.retirador_nombre,
-      items: itemsMsg,
-    });
-    const url = buildWhatsAppUrl("", msg);
-    if (url === null) {
-      void copyToClipboard(msg);
-      notify("Mensaje de entrega copiado. Abrí WhatsApp y pegalo junto al PDF.", "info", 4800);
-      return;
-    }
-    window.open(url, "_blank", "noopener,noreferrer");
+    await enviarWhatsAppDesdeDetalle(res.data);
   }
 
   return (
@@ -339,7 +356,16 @@ export function EntregasView() {
                   {formatFechaCorta(detalle.entrega.fecha_entrega)}
                 </p>
               </div>
-              <CloseButton onClick={() => setDetalle(null)} />
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => void enviarWhatsAppDesdeDetalle(detalle)}
+                  className="btn-tactile rounded-md border border-[#25d366] bg-white px-3 py-1.5 text-xs font-medium text-[#15803d] hover:bg-[#f0fdf4]"
+                >
+                  WhatsApp
+                </button>
+                <CloseButton onClick={() => setDetalle(null)} />
+              </div>
             </div>
 
             <div className="space-y-4 px-6 py-5 text-sm">

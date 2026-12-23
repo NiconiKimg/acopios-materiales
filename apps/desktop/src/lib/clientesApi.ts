@@ -1,4 +1,4 @@
-import { type ApiResult, DEFAULT_SERVER_URL } from "./api";
+import { type ApiResult, getServerUrl } from "./api";
 
 export type EstadoObra = "ACTIVA" | "FINALIZADA" | "INACTIVA";
 export type AccionBajaCliente = "ELIMINACION_FISICA" | "BAJA_LOGICA";
@@ -211,7 +211,7 @@ async function requestJson<T>(
   path: string,
   parser: (raw: unknown) => T | null,
   options: RequestInit = {},
-  baseUrl: string = DEFAULT_SERVER_URL,
+  baseUrl: string = getServerUrl(),
   timeoutMs = 5000,
 ): Promise<ApiResult<T>> {
   const controller = new AbortController();
@@ -283,7 +283,7 @@ export interface ListarClientesParams {
 
 export function listarClientes(
   params: ListarClientesParams = {},
-  baseUrl: string = DEFAULT_SERVER_URL,
+  baseUrl: string = getServerUrl(),
 ): Promise<ApiResult<ClientesPaginados>> {
   const search = new URLSearchParams();
   if (params.q !== undefined && params.q.trim().length > 0) {
@@ -301,7 +301,7 @@ export function listarClientes(
 }
 
 export function listarObrasSelector(
-  baseUrl: string = DEFAULT_SERVER_URL,
+  baseUrl: string = getServerUrl(),
 ): Promise<ApiResult<ObraSelectorItem[]>> {
   return requestJson(
     "/obras",
@@ -338,14 +338,14 @@ export function listarObrasSelector(
 
 export function obtenerCliente(
   id: number,
-  baseUrl: string = DEFAULT_SERVER_URL,
+  baseUrl: string = getServerUrl(),
 ): Promise<ApiResult<ClienteDetalle>> {
   return requestJson(`/clientes/${id}`, parseClienteDetalle, {}, baseUrl);
 }
 
 export function crearCliente(
   payload: ClientePayload,
-  baseUrl: string = DEFAULT_SERVER_URL,
+  baseUrl: string = getServerUrl(),
 ): Promise<ApiResult<ClienteResumen>> {
   return requestJson(
     "/clientes",
@@ -358,7 +358,7 @@ export function crearCliente(
 export function actualizarCliente(
   id: number,
   payload: ClientePayload,
-  baseUrl: string = DEFAULT_SERVER_URL,
+  baseUrl: string = getServerUrl(),
 ): Promise<ApiResult<ClienteResumen>> {
   return requestJson(
     `/clientes/${id}`,
@@ -370,7 +370,7 @@ export function actualizarCliente(
 
 export function darDeBajaCliente(
   id: number,
-  baseUrl: string = DEFAULT_SERVER_URL,
+  baseUrl: string = getServerUrl(),
 ): Promise<ApiResult<ResultadoBajaCliente>> {
   return requestJson(
     `/clientes/${id}/baja`,
@@ -382,7 +382,7 @@ export function darDeBajaCliente(
 
 export function reactivarCliente(
   id: number,
-  baseUrl: string = DEFAULT_SERVER_URL,
+  baseUrl: string = getServerUrl(),
 ): Promise<ApiResult<ClienteResumen>> {
   return requestJson(`/clientes/${id}/reactivar`, parseClienteResumen, { method: "POST" }, baseUrl);
 }
@@ -390,7 +390,7 @@ export function reactivarCliente(
 export function crearObra(
   clienteId: number,
   payload: ObraPayload,
-  baseUrl: string = DEFAULT_SERVER_URL,
+  baseUrl: string = getServerUrl(),
 ): Promise<ApiResult<Obra>> {
   return requestJson(
     `/clientes/${clienteId}/obras`,
@@ -403,7 +403,7 @@ export function crearObra(
 export function actualizarObra(
   obraId: number,
   payload: ObraPayload,
-  baseUrl: string = DEFAULT_SERVER_URL,
+  baseUrl: string = getServerUrl(),
 ): Promise<ApiResult<Obra>> {
   return requestJson(
     `/obras/${obraId}`,

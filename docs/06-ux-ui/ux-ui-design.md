@@ -36,12 +36,12 @@ Barra lateral izquierda fija (`240px` a `256px`) con logotipo SVG optimizado arr
 
 | Sección | Propósito principal | `CUU` principales |
 | :--- | :--- | :--- |
-| **Inicio** | Resumen limpio (cifras esenciales en franja horizontal), alertas operativas accionables por SQL (obras con deuda y acopios sin retiros hace +90 días con acceso directo a la obra) y últimos movimientos/entregas. | `CUU-011` |
+| **Inicio** | Franja superior de métricas (incluye contador de pendientes) y un único panel con pestañas (**Atención requerida** dividida en dos columnas: obras con deuda o entregas directas pendientes y acopios sin retiros hace más de 90 días; **Actividad reciente**; **Últimas entregas**) para evitar saturar la vista con varias listas simultáneas. | `CUU-011` |
 | **Clientes y Obras** | Búsqueda instantánea sin distinción de tildes, ordenamiento (última actividad, último registrado, alfabético, más obras), filtro de inactivos, ficha de cliente con filas de obra clicables completas y acceso a acopios, pagos y entregas. | `CUU-001` a `CUU-010`, `CUU-013`, `CUU-014` |
 | **Movimientos** | Historial global paginado con filtro por obra, tipo y fechas, etiquetas semánticas de estado y trazabilidad de correcciones. | `CUU-011`, `CUU-015` a `CUU-018` |
-| **Entregas** | Historial paginado de entregas con búsqueda instantánea, filtro por obra y rango de fechas, y acceso rápido a remito PDF y WhatsApp. | `CUU-012`, `CUU-013`, `CUU-014` |
+| **Entregas** | Historial paginado de entregas con búsqueda instantánea, filtro por obra y rango de fechas, y acceso rápido a remito PDF y WhatsApp (usando el teléfono del cliente). | `CUU-012`, `CUU-013`, `CUU-014` |
 | **Productos** | Catálogo con búsqueda optimizada por código/descripción/rubro, precios `s/IVA` y `c/IVA`, historial de precios con gráfico SVG de evolución y `%` de variación, e importación Excel asistida. | `CUU-019` a `CUU-022` |
-| **Configuración** | Organizada en 2 columnas en escritorio para evitar desplazamiento innecesario: datos comerciales para PDFs, carpeta y programación de backups, preferencias locales, atajos de teclado y detalles de versión/esquema del servidor. | `CUU-023` a `CUU-027` |
+| **Configuración** | Organizada en 4 pestañas para evitar desplazamiento innecesario: **Negocio** (datos compartidos en el servidor + selector nativo de carpeta de backups), **Backups** (creación, exportación, restauración y selección/eliminación manual controlada conservando siempre al menos 1 copia válida), **Conexión y actualizaciones** (estado compacto cuando está conectado con botón "Configurar conexión") y **Preferencias y atajos**. | `CUU-023` a `CUU-027` |
 
 ---
 
@@ -49,7 +49,7 @@ Barra lateral izquierda fija (`240px` a `256px`) con logotipo SVG optimizado arr
 
 1. **Detalle de Obra (`CUU-010`):**
    - Muestra **dos indicadores de saldo claramente diferenciados**: **Saldo de acopios** y **Saldo de entregas directas / deuda** (nunca mezclados).
-   - Acciones principales visibles y coherentes: **Nuevo acopio**, **Registrar pago**, **Registrar entrega**, **Exportar Excel**, **PDF / WhatsApp**.
+   - Acciones principales visibles y coherentes: **Nuevo acopio**, **Registrar pago**, **Registrar entrega**, **Exportar Excel**, **PDF / WhatsApp**. El mensaje de resumen por WhatsApp incluye saldos y acopios vigentes pendientes de retiro (sin asumir PDF adjunto obligatorio, para que el operador decida si lo adjunta) y en Windows se abre mediante `ShellExecuteW`.
    - Listado de acopios (producto, comprado, entregado, pendiente, precio fijo) e historial de movimientos de la obra con acciones de editar/anular/revertir/devolver/ajustar.
 2. **Carga de Acopio (`CUU-007`):**
    - Buscador instantáneo de productos mostrando ambos precios (`s/IVA` y `c/IVA`).

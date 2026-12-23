@@ -123,7 +123,7 @@ pub async fn listar_clientes(
     let total: i64 = sqlx::query_scalar(&count_sql)
         .bind(i64::from(incluir_inactivos))
         .bind(pattern.as_deref())
-        .fetch_one(state.pool())
+        .fetch_one(&state.pool())
         .await?;
 
     let order_clause = match query
@@ -173,7 +173,7 @@ pub async fn listar_clientes(
         .bind(pattern.as_deref())
         .bind(page_size)
         .bind(offset)
-        .fetch_all(state.pool())
+        .fetch_all(&state.pool())
         .await?;
 
     Ok(Json(ClientesPaginados {
@@ -188,8 +188,8 @@ pub async fn obtener_cliente(
     State(state): State<AppState>,
     Path(id): Path<i64>,
 ) -> Result<Json<ClienteDetalle>, ApiError> {
-    let cliente = buscar_cliente_por_id(state.pool(), id).await?;
-    let obras = listar_obras_de_cliente_pool(state.pool(), id).await?;
+    let cliente = buscar_cliente_por_id(&state.pool(), id).await?;
+    let obras = listar_obras_de_cliente_pool(&state.pool(), id).await?;
     Ok(Json(ClienteDetalle { cliente, obras }))
 }
 
@@ -220,10 +220,10 @@ pub async fn crear_cliente(
     .bind(&validado.dni_cuit)
     .bind(&validado.telefono)
     .bind(validado.observaciones.as_deref())
-    .execute(state.pool())
+    .execute(&state.pool())
     .await?;
 
-    let cliente = buscar_cliente_por_id(state.pool(), result.last_insert_rowid()).await?;
+    let cliente = buscar_cliente_por_id(&state.pool(), result.last_insert_rowid()).await?;
     Ok((StatusCode::CREATED, Json(cliente)))
 }
 
@@ -250,14 +250,14 @@ pub async fn actualizar_cliente(
     .bind(&validado.telefono)
     .bind(validado.observaciones.as_deref())
     .bind(id)
-    .execute(state.pool())
+    .execute(&state.pool())
     .await?;
 
     if result.rows_affected() == 0 {
         return Err(DomainError::ClienteNoEncontrado(id).into());
     }
 
-    let cliente = buscar_cliente_por_id(state.pool(), id).await?;
+    let cliente = buscar_cliente_por_id(&state.pool(), id).await?;
     Ok(Json(cliente))
 }
 
@@ -323,14 +323,14 @@ pub async fn reactivar_cliente(
          WHERE id = ?1",
     )
     .bind(id)
-    .execute(state.pool())
+    .execute(&state.pool())
     .await?;
 
     if result.rows_affected() == 0 {
         return Err(DomainError::ClienteNoEncontrado(id).into());
     }
 
-    let cliente = buscar_cliente_por_id(state.pool(), id).await?;
+    let cliente = buscar_cliente_por_id(&state.pool(), id).await?;
     Ok(Json(cliente))
 }
 

@@ -226,7 +226,7 @@ pub async fn listar_productos(
         .bind(i64::from(incluir_inactivos))
         .bind(categoria)
         .bind(pattern.as_deref())
-        .fetch_one(state.pool())
+        .fetch_one(&state.pool())
         .await?;
 
     let data_sql = format!(
@@ -242,12 +242,12 @@ pub async fn listar_productos(
         .bind(pattern.as_deref())
         .bind(page_size)
         .bind(offset)
-        .fetch_all(state.pool())
+        .fetch_all(&state.pool())
         .await?;
 
     let ultima_actualizacion: Option<String> =
         sqlx::query_scalar("SELECT MAX(actualizado_en) FROM productos")
-            .fetch_one(state.pool())
+            .fetch_one(&state.pool())
             .await?;
 
     Ok(Json(ProductosPaginados {
@@ -268,7 +268,7 @@ pub async fn listar_categorias(
          WHERE categoria IS NOT NULL AND trim(categoria) != ''
          ORDER BY categoria ASC",
     )
-    .fetch_all(state.pool())
+    .fetch_all(&state.pool())
     .await?;
 
     Ok(Json(categorias))
@@ -278,7 +278,7 @@ pub async fn obtener_producto(
     State(state): State<AppState>,
     Path(id): Path<i64>,
 ) -> Result<Json<ProductoResponse>, ApiError> {
-    let producto = buscar_producto_por_id(state.pool(), id).await?;
+    let producto = buscar_producto_por_id(&state.pool(), id).await?;
     Ok(Json(producto))
 }
 
@@ -286,7 +286,7 @@ pub async fn obtener_historial_precios(
     State(state): State<AppState>,
     Path(id): Path<i64>,
 ) -> Result<Json<Vec<EntradaHistorialPrecio>>, ApiError> {
-    let _ = buscar_producto_por_id(state.pool(), id).await?;
+    let _ = buscar_producto_por_id(&state.pool(), id).await?;
     let rows: Vec<HistorialRow> = sqlx::query_as(
         "SELECT id, producto_id, precio_sin_iva_cts, precio_con_iva_cts, vigente_desde, origen
          FROM historial_precios
@@ -294,7 +294,7 @@ pub async fn obtener_historial_precios(
          ORDER BY vigente_desde DESC, id DESC",
     )
     .bind(id)
-    .fetch_all(state.pool())
+    .fetch_all(&state.pool())
     .await?;
 
     rows.into_iter()
@@ -346,7 +346,7 @@ pub async fn crear_producto(
     .await?;
 
     tx.commit().await?;
-    let producto = buscar_producto_por_id(state.pool(), producto_id).await?;
+    let producto = buscar_producto_por_id(&state.pool(), producto_id).await?;
     Ok((StatusCode::CREATED, Json(producto)))
 }
 
@@ -407,7 +407,7 @@ pub async fn actualizar_producto(
     }
 
     tx.commit().await?;
-    let producto = buscar_producto_por_id(state.pool(), id).await?;
+    let producto = buscar_producto_por_id(&state.pool(), id).await?;
     Ok(Json(producto))
 }
 
@@ -421,7 +421,7 @@ pub async fn previsualizar_importacion_excel(
         "SELECT id, codigo, descripcion, categoria, precio_sin_iva_cts, precio_con_iva_cts, activo, actualizado_en
          FROM productos",
     )
-    .fetch_all(state.pool())
+    .fetch_all(&state.pool())
     .await?;
 
     let mut por_codigo: HashMap<String, Vec<&ProductoRow>> = HashMap::new();

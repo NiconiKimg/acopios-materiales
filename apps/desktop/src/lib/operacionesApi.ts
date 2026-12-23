@@ -1,4 +1,4 @@
-import { type ApiResult, DEFAULT_SERVER_URL } from "./api";
+import { type ApiResult, getServerUrl } from "./api";
 import { type Obra, parseObra } from "./clientesApi";
 
 export type MedioPago = "EFECTIVO" | "TRANSFERENCIA" | "CHEQUE" | "TARJETA";
@@ -149,6 +149,7 @@ export interface DetalleCompletoEntrega {
   entrega: Entrega;
   obra_nombre: string;
   cliente_nombre: string;
+  cliente_telefono: string;
   detalles: DetalleEntrega[];
   entregas_directas: EntregaDirecta[];
 }
@@ -599,7 +600,7 @@ async function requestJson<T>(
   path: string,
   parser: (raw: unknown) => T | null,
   options: RequestInit = {},
-  baseUrl: string = DEFAULT_SERVER_URL,
+  baseUrl: string = getServerUrl(),
   timeoutMs = 8000,
 ): Promise<ApiResult<T>> {
   const controller = new AbortController();
@@ -640,7 +641,7 @@ async function requestJson<T>(
 
 export function obtenerResumenObra(
   obraId: number,
-  baseUrl: string = DEFAULT_SERVER_URL,
+  baseUrl: string = getServerUrl(),
 ): Promise<ApiResult<ResumenObra>> {
   return requestJson(`/obras/${obraId}/resumen`, parseResumenObra, {}, baseUrl);
 }
@@ -657,7 +658,7 @@ export interface RegistrarPagoPayload {
 export function registrarPago(
   obraId: number,
   payload: RegistrarPagoPayload,
-  baseUrl: string = DEFAULT_SERVER_URL,
+  baseUrl: string = getServerUrl(),
 ): Promise<ApiResult<ResultadoPago>> {
   return requestJson(
     `/obras/${obraId}/pagos`,
@@ -697,7 +698,7 @@ export interface RegistrarAcopioPayload {
 export function registrarAcopio(
   obraId: number,
   payload: RegistrarAcopioPayload,
-  baseUrl: string = DEFAULT_SERVER_URL,
+  baseUrl: string = getServerUrl(),
 ): Promise<ApiResult<ResultadoAcopio>> {
   return requestJson(
     `/obras/${obraId}/acopios`,
@@ -748,7 +749,7 @@ export interface RegistrarEntregaPayload {
 export function registrarEntrega(
   obraId: number,
   payload: RegistrarEntregaPayload,
-  baseUrl: string = DEFAULT_SERVER_URL,
+  baseUrl: string = getServerUrl(),
 ): Promise<ApiResult<ResultadoEntrega>> {
   return requestJson(
     `/obras/${obraId}/entregas`,
@@ -795,7 +796,7 @@ export interface FiltroEntregasParams {
 
 export function listarEntregas(
   params: FiltroEntregasParams = {},
-  baseUrl: string = DEFAULT_SERVER_URL,
+  baseUrl: string = getServerUrl(),
 ): Promise<ApiResult<Pagina<EntregaListaItem>>> {
   const search = new URLSearchParams();
   if (params.q !== undefined && params.q.trim().length > 0) {
@@ -822,7 +823,7 @@ export function listarEntregas(
 
 export function obtenerEntrega(
   entregaId: number,
-  baseUrl: string = DEFAULT_SERVER_URL,
+  baseUrl: string = getServerUrl(),
 ): Promise<ApiResult<DetalleCompletoEntrega>> {
   return requestJson(
     `/entregas/${entregaId}`,
@@ -846,6 +847,7 @@ export function obtenerEntrega(
         entrega,
         obra_nombre: raw.obra_nombre,
         cliente_nombre: raw.cliente_nombre,
+        cliente_telefono: isString(raw.cliente_telefono) ? raw.cliente_telefono : "",
         detalles,
         entregas_directas,
       };
@@ -867,7 +869,7 @@ export interface FiltroMovimientosParams {
 
 export function listarMovimientos(
   params: FiltroMovimientosParams = {},
-  baseUrl: string = DEFAULT_SERVER_URL,
+  baseUrl: string = getServerUrl(),
 ): Promise<ApiResult<Pagina<MovimientoListaItem>>> {
   const search = new URLSearchParams();
   if (params.q !== undefined && params.q.trim().length > 0) {
@@ -907,7 +909,7 @@ export interface FiltroCorreccionesParams {
 
 export function listarCorrecciones(
   params: FiltroCorreccionesParams = {},
-  baseUrl: string = DEFAULT_SERVER_URL,
+  baseUrl: string = getServerUrl(),
 ): Promise<ApiResult<Pagina<RegistroCorreccion>>> {
   const search = new URLSearchParams();
   if (params.entidad !== undefined && params.entidad.length > 0) {
@@ -938,7 +940,7 @@ export function listarCorrecciones(
 export function editarPago(
   pagoId: number,
   payload: RegistrarPagoPayload & { motivo: string },
-  baseUrl: string = DEFAULT_SERVER_URL,
+  baseUrl: string = getServerUrl(),
 ): Promise<ApiResult<ResultadoCorreccion>> {
   return requestJson(
     `/pagos/${pagoId}`,
@@ -960,7 +962,7 @@ export function editarAcopio(
     motivo: string;
     equipo?: string;
   },
-  baseUrl: string = DEFAULT_SERVER_URL,
+  baseUrl: string = getServerUrl(),
 ): Promise<ApiResult<ResultadoCorreccion>> {
   return requestJson(
     `/acopios/${acopioId}`,
@@ -980,7 +982,7 @@ export function editarEntrega(
     motivo: string;
     equipo?: string;
   },
-  baseUrl: string = DEFAULT_SERVER_URL,
+  baseUrl: string = getServerUrl(),
 ): Promise<ApiResult<ResultadoCorreccion>> {
   return requestJson(
     `/entregas/${entregaId}`,
@@ -1000,7 +1002,7 @@ export function registrarAjusteManual(
     motivo: string;
     equipo?: string;
   },
-  baseUrl: string = DEFAULT_SERVER_URL,
+  baseUrl: string = getServerUrl(),
 ): Promise<ApiResult<ResultadoCorreccion>> {
   return requestJson(
     `/obras/${obraId}/ajustes`,
@@ -1014,7 +1016,7 @@ export function anularOperacion(
   entidad: EntidadOperacion,
   id: number,
   motivo: string,
-  baseUrl: string = DEFAULT_SERVER_URL,
+  baseUrl: string = getServerUrl(),
 ): Promise<ApiResult<ResultadoCorreccion>> {
   return requestJson(
     `/operaciones/${entidad}/${id}/anular`,
@@ -1028,7 +1030,7 @@ export function revertirOperacion(
   entidad: EntidadOperacion,
   id: number,
   motivo: string,
-  baseUrl: string = DEFAULT_SERVER_URL,
+  baseUrl: string = getServerUrl(),
 ): Promise<ApiResult<ResultadoCorreccion>> {
   return requestJson(
     `/operaciones/${entidad}/${id}/revertir`,
@@ -1046,7 +1048,7 @@ export function registrarDevolucionAcopio(
     observaciones: string | null;
     motivo: string;
   },
-  baseUrl: string = DEFAULT_SERVER_URL,
+  baseUrl: string = getServerUrl(),
 ): Promise<ApiResult<ResultadoDevolucion>> {
   return requestJson(
     `/acopios/${acopioId}/devolucion`,
@@ -1084,7 +1086,7 @@ export function registrarCambioAcopio(
     observaciones: string | null;
     motivo: string;
   },
-  baseUrl: string = DEFAULT_SERVER_URL,
+  baseUrl: string = getServerUrl(),
 ): Promise<ApiResult<ResultadoCambio>> {
   return requestJson(
     `/acopios/${acopioId}/cambio`,
@@ -1141,7 +1143,7 @@ export interface AlertasInicioResponse {
 }
 
 export function obtenerAlertasInicio(
-  baseUrl: string = DEFAULT_SERVER_URL,
+  baseUrl: string = getServerUrl(),
 ): Promise<ApiResult<AlertasInicioResponse>> {
   return requestJson(
     "/inicio/alertas",

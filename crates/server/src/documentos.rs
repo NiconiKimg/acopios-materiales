@@ -230,7 +230,7 @@ pub async fn pdf_entrega(
     State(state): State<AppState>,
     Path(entrega_id): Path<i64>,
 ) -> Result<Response, ApiError> {
-    let pool = state.pool();
+    let pool = &state.pool();
     let cfg = obtener_configuracion_pool(pool).await?;
 
     let ent: Option<EntregaPdfHeader> = sqlx::query_as(
@@ -359,7 +359,7 @@ pub async fn pdf_resumen_obra(
     State(state): State<AppState>,
     Path(obra_id): Path<i64>,
 ) -> Result<Response, ApiError> {
-    let pool = state.pool();
+    let pool = &state.pool();
     let cfg = obtener_configuracion_pool(pool).await?;
 
     let obra: Option<ObraPdfHeader> = sqlx::query_as(
@@ -557,7 +557,7 @@ pub async fn pdf_acopio(
     State(state): State<AppState>,
     Path(acopio_id): Path<i64>,
 ) -> Result<Response, ApiError> {
-    let pool = state.pool();
+    let pool = &state.pool();
     let cfg = obtener_configuracion_pool(pool).await?;
 
     let ac: Option<AcopioPdfRow> = sqlx::query_as(
@@ -690,7 +690,7 @@ pub async fn pdf_pago(
     State(state): State<AppState>,
     Path(pago_id): Path<i64>,
 ) -> Result<Response, ApiError> {
-    let pool = state.pool();
+    let pool = &state.pool();
     let cfg = obtener_configuracion_pool(pool).await?;
 
     let pago: Option<PagoPdfRow> = sqlx::query_as(
@@ -813,7 +813,7 @@ pub async fn exportar_excel_cliente(
     State(state): State<AppState>,
     Path(cliente_id): Path<i64>,
 ) -> Result<Response, ApiError> {
-    let pool = state.pool();
+    let pool = &state.pool();
     let cliente: Option<ClienteExportRow> = sqlx::query_as(
         "SELECT
              CASE

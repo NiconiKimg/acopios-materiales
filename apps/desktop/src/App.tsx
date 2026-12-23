@@ -11,9 +11,9 @@ import { MovimientosView } from "./features/movimientos/MovimientosView";
 import { ProductosView } from "./features/productos/ProductosView";
 import {
   CLIENT_VERSION,
-  DEFAULT_SERVER_URL,
   type ServerStatus,
   fetchServerHealth,
+  getServerUrl,
   isClientCompatible,
 } from "./lib/api";
 import { getMostrarAnimacionInicio, prefersReducedMotion } from "./lib/preferences";
@@ -65,7 +65,7 @@ export function App() {
   }, []);
 
   const checkHealth = useCallback(() => {
-    fetchServerHealth(DEFAULT_SERVER_URL).then((result) => {
+    fetchServerHealth(getServerUrl()).then((result) => {
       if (result.ok) {
         setConnection({
           kind: "connected",
@@ -248,7 +248,9 @@ export function App() {
             {section === "movimientos" && <MovimientosView />}
             {section === "entregas" && <EntregasView />}
             {section === "productos" && <ProductosView />}
-            {section === "configuracion" && <ConfiguracionView serverStatus={serverStatus} />}
+            {section === "configuracion" && (
+              <ConfiguracionView serverStatus={serverStatus} onServerUrlChanged={refreshView} />
+            )}
           </main>
         </div>
 

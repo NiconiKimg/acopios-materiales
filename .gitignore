@@ -7,3 +7,6 @@ dist
 *.db-wal
 *.db-shm
 LISTA0112*.xlsx
+backups
+updates
+*.sha256

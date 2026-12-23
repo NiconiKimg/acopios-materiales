@@ -10,7 +10,11 @@ import {
   formatMonedaArs,
   formatQtyMilli,
 } from "../../lib/formatters";
-import { buildWhatsAppUrl, formatearMensajeResumenObra } from "../../lib/whatsapp";
+import {
+  abrirWhatsAppUrl,
+  buildWhatsAppUrl,
+  formatearMensajeResumenObra,
+} from "../../lib/whatsapp";
 import {
   type Acopio,
   type EntidadOperacion,
@@ -155,10 +159,17 @@ export function ObraDetalleView({
     if (resumen === null) {
       return;
     }
+    const acopiosPendientes = resumen.acopios
+      .filter((a) => a.estado === "VIGENTE" && a.cantidad_pendiente_m > 0)
+      .map((a) => ({
+        descripcion: a.producto_descripcion,
+        cantidad_pendiente_m: a.cantidad_pendiente_m,
+      }));
     const mensaje = formatearMensajeResumenObra({
       obra_nombre: resumen.obra.nombre,
       saldo_acopios_cts: resumen.saldo_acopios_cts,
       saldo_entregas_directas_cts: resumen.saldo_entregas_directas_cts,
+      acopios_pendientes: acopiosPendientes,
     });
     const url = buildWhatsAppUrl(clienteTelefono, mensaje);
     if (url === null) {
@@ -166,8 +177,17 @@ export function ObraDetalleView({
       notify("El cliente no tiene teléfono válido. Mensaje copiado al portapapeles.", "warning");
       return;
     }
-    window.open(url, "_blank", "noopener,noreferrer");
-    notify("Abriendo WhatsApp con el resumen de cuenta.", "info");
+    void abrirWhatsAppUrl(url).then((opened) => {
+      if (!opened) {
+        void copyToClipboard(mensaje);
+        notify(
+          "No se pudo abrir WhatsApp automáticamente. Mensaje copiado al portapapeles.",
+          "warning",
+        );
+      } else {
+        notify("Abriendo WhatsApp con el resumen de cuenta.", "info");
+      }
+    });
   }
 
   if (loading && resumen === null) {

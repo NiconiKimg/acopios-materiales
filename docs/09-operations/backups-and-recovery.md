@@ -2,7 +2,7 @@
 
 Lineamientos técnicos propuestos para proteger los datos de **Pedemonte Materiales** mediante respaldos locales automáticos verificados y un procedimiento seguro de recuperación ([RN-005](../01-business/business-rules.md#rn-005---resguardo-local-automático-y-validación-previa-a-la-restauración)).
 
-> **Estado:** La frecuencia **diaria** quedó definida en el relevamiento comercial ([RN-005](../01-business/business-rules.md#rn-005---resguardo-local-automático-y-validación-previa-a-la-restauración)). El mecanismo concreto de volcado dependerá del motor elegido en [DEC-013](../01-business/decisions-and-open-issues.md#dec-013---selección-del-stack-tecnológico-definitivo).
+> **Estado:** Implementado en `pedemonte-server` con **SQLite 3 en modo WAL** y `VACUUM INTO` (`DEC-013` `VALIDATED`), frecuencia **diaria** (`RN-005`), checksum `SHA-256`, verificación estructural (`PRAGMA integrity_check` y `PRAGMA foreign_key_check`), retención rotativa y restauración segura con copia de emergencia `PRE_RESTORE`.
 
 ## Índice
 
@@ -56,10 +56,10 @@ Propuesta inicial (a ajustar con el responsable):
   - Un backup automático obligatorio antes de ejecutar cualquier actualización o migración de esquema ([updates.md](./updates.md)).
   - Opción de ejecutar un **backup manual** en un clic desde Configuración.
 - **Ubicación local configurable:** por defecto en `%ProgramData%\PedemonteMateriales\backups\`, pero **editable desde Configuración** dentro de la aplicación para elegir otra carpeta o disco local en la PC Principal ([RN-024](../01-business/business-rules.md#rn-024---configuración-editable-del-negocio-y-carpeta-de-backups)).
-- **Política de retención rotativa propuesta:**
-  - Conservar los últimos **14 backups diarios**.
-  - Conservar **1 backup semanal** de las últimas **8 semanas**.
-  - Conservar indefinidamente (o hasta limpieza manual) los backups previos a actualizaciones mayores.
+- **Política de retención rotativa y limpieza manual:**
+  - Conservar automáticamente los últimos **14 backups diarios** (descartando los más antiguos cuando se genera un nuevo backup `OK`).
+  - Conservar indefinidamente (o hasta limpieza manual) los backups previos a actualizaciones mayores o restauraciones (`PRE_UPDATE`, `PRE_RESTORE`).
+  - Desde **Configuración > Backups**, el operador puede seleccionar uno o varios backups y eliminarlos manualmente (`POST /backups/eliminar`); el servidor impide eliminar la selección si dejaría la base sin al menos **1 backup válido (`OK`)**.
 
 ---
 
@@ -71,7 +71,7 @@ Para evitar sobrescribir datos vigentes con un archivo dañado (defecto registra
 2. **Confirmación explícita:** se muestra fecha, hora y versión del respaldo elegido advirtiendo que reemplazará los datos actuales.
 3. **Pausa controlada de escrituras:** el servicio central entra en modo mantenimiento y rechaza temporalmente nuevas escrituras de los puestos cliente.
 4. **Backup de emergencia del estado actual:** antes de reemplazar la base activa, el servicio guarda automáticamente una copia de seguridad del estado actual (`pre-restore-<timestamp>`).
-5. **Restauración y verificación:** se restaura la base validada, se verifica conectividad e integridad y se reanuda la operación normal del servicio.
+5. **Restauración y verificación:** se restaura la base validada, se verifica conectividad e integridad y se reanuda la operación normal del servicio, **conservando el historial completo de `registros_backup`** (incluyendo la copia `PRE_RESTORE` y los respaldos previos).
 6. **Si algo falla durante la restauración:** se revierte automáticamente usando la copia de emergencia tomada en el paso 4.
 
 ---

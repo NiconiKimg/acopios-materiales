@@ -47,7 +47,7 @@ pub async fn obtener_configuracion_pool(
 pub async fn obtener_configuracion(
     State(state): State<AppState>,
 ) -> Result<Json<ConfiguracionNegocio>, ApiError> {
-    let cfg = obtener_configuracion_pool(state.pool()).await?;
+    let cfg = obtener_configuracion_pool(&state.pool()).await?;
     Ok(Json(cfg))
 }
 
@@ -85,9 +85,9 @@ pub async fn actualizar_configuracion(
     .bind(&email)
     .bind(&carpeta_backups)
     .bind(&frecuencia_backup)
-    .execute(state.pool())
+    .execute(&state.pool())
     .await?;
 
-    let updated = obtener_configuracion_pool(state.pool()).await?;
+    let updated = obtener_configuracion_pool(&state.pool()).await?;
     Ok(Json(updated))
 }
