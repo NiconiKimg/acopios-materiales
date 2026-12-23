@@ -1,4 +1,4 @@
-import { type ApiResult, DEFAULT_SERVER_URL } from "./api";
+import { type ApiResult, getServerUrl } from "./api";
 
 export interface ConfiguracionNegocio {
   nombre_comercial: string;
@@ -50,7 +50,7 @@ function parseConfiguracion(raw: unknown): ConfiguracionNegocio | null {
 }
 
 export async function obtenerConfiguracion(
-  baseUrl: string = DEFAULT_SERVER_URL,
+  baseUrl: string = getServerUrl(),
 ): Promise<ApiResult<ConfiguracionNegocio>> {
   const normalizedUrl = baseUrl.replace(/\/+$/, "");
   try {
@@ -75,7 +75,7 @@ export async function obtenerConfiguracion(
 
 export async function actualizarConfiguracion(
   payload: ActualizarConfiguracionPayload,
-  baseUrl: string = DEFAULT_SERVER_URL,
+  baseUrl: string = getServerUrl(),
 ): Promise<ApiResult<ConfiguracionNegocio>> {
   const normalizedUrl = baseUrl.replace(/\/+$/, "");
   try {
@@ -125,7 +125,7 @@ interface SaveFilePickerWindow {
 
 export async function obtenerBlobDocumento(
   path: string,
-  baseUrl: string = DEFAULT_SERVER_URL,
+  baseUrl: string = getServerUrl(),
 ): Promise<ApiResult<Blob>> {
   const normalizedUrl = baseUrl.replace(/\/+$/, "");
   try {
@@ -193,7 +193,7 @@ export async function guardarBlobConDialogo(
 export async function descargarArchivo(
   path: string,
   fallbackFilename: string,
-  baseUrl: string = DEFAULT_SERVER_URL,
+  baseUrl: string = getServerUrl(),
 ): Promise<ApiResult<string>> {
   const res = await obtenerBlobDocumento(path, baseUrl);
   if (!res.ok) {

@@ -1,4 +1,4 @@
-import { type ApiResult, DEFAULT_SERVER_URL } from "./api";
+import { type ApiResult, getServerUrl } from "./api";
 
 export type OrigenPrecio = "ALTA" | "EDICION" | "IMPORTACION" | "ACOPIO";
 export type EstadoPreviewImportacion =
@@ -381,7 +381,7 @@ async function request<T>(
   path: string,
   parser: (raw: unknown) => T | null,
   options: RequestInit = {},
-  baseUrl: string = DEFAULT_SERVER_URL,
+  baseUrl: string = getServerUrl(),
   timeoutMs = 15000,
 ): Promise<ApiResult<T>> {
   const controller = new AbortController();
@@ -426,7 +426,7 @@ export interface ListarProductosParams {
 
 export function listarProductos(
   params: ListarProductosParams = {},
-  baseUrl: string = DEFAULT_SERVER_URL,
+  baseUrl: string = getServerUrl(),
 ): Promise<ApiResult<ProductosPaginados>> {
   const search = new URLSearchParams();
   if (params.q !== undefined && params.q.trim().length > 0) {
@@ -443,22 +443,20 @@ export function listarProductos(
   return request(`/productos?${search.toString()}`, parseProductosPaginados, {}, baseUrl);
 }
 
-export function listarCategorias(
-  baseUrl: string = DEFAULT_SERVER_URL,
-): Promise<ApiResult<string[]>> {
+export function listarCategorias(baseUrl: string = getServerUrl()): Promise<ApiResult<string[]>> {
   return request("/productos/categorias", parseStringArray, {}, baseUrl);
 }
 
 export function obtenerHistorialPrecios(
   productoId: number,
-  baseUrl: string = DEFAULT_SERVER_URL,
+  baseUrl: string = getServerUrl(),
 ): Promise<ApiResult<EntradaHistorialPrecio[]>> {
   return request(`/productos/${productoId}/historial`, parseHistorial, {}, baseUrl);
 }
 
 export function crearProducto(
   payload: ProductoPayload,
-  baseUrl: string = DEFAULT_SERVER_URL,
+  baseUrl: string = getServerUrl(),
 ): Promise<ApiResult<Producto>> {
   return request(
     "/productos",
@@ -475,7 +473,7 @@ export function crearProducto(
 export function actualizarProducto(
   id: number,
   payload: ProductoPayload,
-  baseUrl: string = DEFAULT_SERVER_URL,
+  baseUrl: string = getServerUrl(),
 ): Promise<ApiResult<Producto>> {
   return request(
     `/productos/${id}`,
@@ -491,7 +489,7 @@ export function actualizarProducto(
 
 export function previsualizarImportacionExcel(
   bytes: ArrayBuffer,
-  baseUrl: string = DEFAULT_SERVER_URL,
+  baseUrl: string = getServerUrl(),
 ): Promise<ApiResult<VistaPreviaImportacion>> {
   return request(
     "/productos/importar/preview",
@@ -510,7 +508,7 @@ export function previsualizarImportacionExcel(
 
 export function confirmarImportacionExcel(
   items: ItemConfirmacionImportacion[],
-  baseUrl: string = DEFAULT_SERVER_URL,
+  baseUrl: string = getServerUrl(),
 ): Promise<ApiResult<ResultadoImportacion>> {
   return request(
     "/productos/importar/confirmar",

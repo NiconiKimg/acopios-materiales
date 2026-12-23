@@ -1,5 +1,7 @@
+import { DEFAULT_SERVER_URL, getServerUrl } from "./serverConfig";
+
+export { DEFAULT_SERVER_URL, getServerUrl };
 export const CLIENT_VERSION = "0.1.0";
-export const DEFAULT_SERVER_URL = "http://127.0.0.1:3030";
 
 export interface ServerStatus {
   status: string;
@@ -85,7 +87,7 @@ export function isClientCompatible(
 }
 
 export async function fetchServerHealth(
-  baseUrl: string = DEFAULT_SERVER_URL,
+  baseUrl: string = getServerUrl(),
   timeoutMs = 3000,
 ): Promise<ApiResult<ServerStatus>> {
   const controller = new AbortController();

@@ -22,7 +22,7 @@
       }
     ],
     "security": {
-      "csp": "default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; connect-src 'self' http://127.0.0.1:* http://localhost:* http://192.168.*.*:* http://10.*.*.*:*"
+      "csp": "default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; frame-src 'self' blob:; object-src 'self' blob:; connect-src 'self' http://127.0.0.1:* http://localhost:* http://192.168.*.*:* http://10.*.*.*:* http://172.16.*.*:* http://*:3030 https://github.com https://objects.githubusercontent.com"
     }
   },
   "bundle": {
