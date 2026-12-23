@@ -208,6 +208,15 @@ body {
   animation: balance-pulse 320ms var(--ease-out-smooth);
 }
 
+.scroll-stable {
+  scrollbar-gutter: stable;
+}
+
+table th:last-child,
+table td:last-child {
+  padding-right: 1rem;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

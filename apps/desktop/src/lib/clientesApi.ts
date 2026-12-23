@@ -263,9 +263,20 @@ export function formatClienteNombre(
   return cliente.nombre_razon_social;
 }
 
+export type OrdenClientes = "actividad" | "reciente" | "alfabetico" | "mas_obras";
+
+export interface ObraSelectorItem {
+  id: number;
+  cliente_id: number;
+  cliente_nombre: string;
+  nombre: string;
+  estado: EstadoObra;
+}
+
 export interface ListarClientesParams {
   q?: string;
   incluirInactivos?: boolean;
+  sort?: OrdenClientes;
   page?: number;
   pageSize?: number;
 }
@@ -281,9 +292,48 @@ export function listarClientes(
   if (params.incluirInactivos === true) {
     search.set("incluir_inactivos", "true");
   }
+  if (params.sort !== undefined) {
+    search.set("sort", params.sort);
+  }
   search.set("page", String(params.page ?? 1));
   search.set("page_size", String(params.pageSize ?? 20));
   return requestJson(`/clientes?${search.toString()}`, parseClientesPaginados, {}, baseUrl);
+}
+
+export function listarObrasSelector(
+  baseUrl: string = DEFAULT_SERVER_URL,
+): Promise<ApiResult<ObraSelectorItem[]>> {
+  return requestJson(
+    "/obras",
+    (raw) => {
+      if (!Array.isArray(raw)) {
+        return null;
+      }
+      const out: ObraSelectorItem[] = [];
+      for (const item of raw) {
+        if (
+          !isRecord(item) ||
+          !isFiniteNumber(item.id) ||
+          !isFiniteNumber(item.cliente_id) ||
+          !isString(item.cliente_nombre) ||
+          !isString(item.nombre) ||
+          !isEstadoObra(item.estado)
+        ) {
+          return null;
+        }
+        out.push({
+          id: item.id,
+          cliente_id: item.cliente_id,
+          cliente_nombre: item.cliente_nombre,
+          nombre: item.nombre,
+          estado: item.estado,
+        });
+      }
+      return out;
+    },
+    {},
+    baseUrl,
+  );
 }
 
 export function obtenerCliente(

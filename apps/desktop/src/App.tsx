@@ -51,6 +51,18 @@ export function App() {
   );
   const [logoBounceKey, setLogoBounceKey] = useState(0);
   const [refreshTick, setRefreshTick] = useState(0);
+  const [pendingObra, setPendingObra] = useState<{ id: number; clienteNombre: string } | null>(
+    null,
+  );
+
+  const handleOpenObraFromInicio = useCallback((obraId: number, clienteNombre: string) => {
+    setPendingObra({ id: obraId, clienteNombre });
+    setSection("clientes");
+  }, []);
+
+  const clearPendingObra = useCallback(() => {
+    setPendingObra(null);
+  }, []);
 
   const checkHealth = useCallback(() => {
     fetchServerHealth(DEFAULT_SERVER_URL).then((result) => {
@@ -206,27 +218,33 @@ export function App() {
                 Configuración
               </button>
 
-              <div className="mt-2 px-3 text-xs text-[#6b7280]">
-                {connection.kind === "checking" && <p>Verificando conexión...</p>}
-                {connection.kind === "connected" && (
-                  <p>
-                    Servidor v{connection.status.app_version} (esquema{" "}
-                    {connection.status.schema_version})
-                  </p>
-                )}
-                {connection.kind === "connected" && connection.compatible === false && (
-                  <p className="mt-1 font-medium text-[#c5171a]">
-                    Cliente anterior a la versión mínima (v{connection.status.min_client_version}).
-                  </p>
-                )}
-                {connection.kind === "offline" && <p>{connection.message}</p>}
-              </div>
+              {(connection.kind === "checking" ||
+                connection.kind === "offline" ||
+                (connection.kind === "connected" && connection.compatible === false)) && (
+                <div className="mt-2 px-3 text-xs text-[#4b5563]">
+                  {connection.kind === "checking" && <p>Verificando conexión...</p>}
+                  {connection.kind === "connected" && connection.compatible === false && (
+                    <p className="font-medium text-[#c5171a]">
+                      Cliente anterior a la versión mínima (v{connection.status.min_client_version}
+                      ).
+                    </p>
+                  )}
+                  {connection.kind === "offline" && <p>{connection.message}</p>}
+                </div>
+              )}
             </div>
           </aside>
 
           <main key={`${section}-${refreshTick}`} className="min-w-0 flex-1 overflow-hidden">
-            {section === "inicio" && <InicioView onNavigate={(target) => setSection(target)} />}
-            {section === "clientes" && <ClientesView />}
+            {section === "inicio" && (
+              <InicioView
+                onNavigate={(target) => setSection(target)}
+                onOpenObra={handleOpenObraFromInicio}
+              />
+            )}
+            {section === "clientes" && (
+              <ClientesView initialObra={pendingObra} onClearInitialObra={clearPendingObra} />
+            )}
             {section === "movimientos" && <MovimientosView />}
             {section === "entregas" && <EntregasView />}
             {section === "productos" && <ProductosView />}

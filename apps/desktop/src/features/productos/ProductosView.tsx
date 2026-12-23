@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { useContextMenu } from "../../components/ContextMenu";
+import { PaginationBar, getSavedPageSize, savePageSize } from "../../components/PaginationBar";
 import { useToast } from "../../components/ToastProvider";
 import { copyToClipboard } from "../../lib/formatters";
 import { useDebouncedValue } from "../../lib/useDebouncedValue";
@@ -16,8 +17,6 @@ import {
 import { HistorialPreciosModal } from "./HistorialPreciosModal";
 import { ImportarExcelModal } from "./ImportarExcelModal";
 import { ProductoFormModal } from "./ProductoFormModal";
-
-const PAGE_SIZE = 30;
 
 type ListState =
   | { kind: "loading" }
@@ -53,6 +52,7 @@ export function ProductosView() {
   const [categoria, setCategoria] = useState("");
   const [categorias, setCategorias] = useState<string[]>([]);
   const [incluirInactivos, setIncluirInactivos] = useState(false);
+  const [pageSize, setPageSize] = useState(() => getSavedPageSize("productos", 20));
   const [page, setPage] = useState(1);
   const [listState, setListState] = useState<ListState>({ kind: "loading" });
   const [modal, setModal] = useState<ModalState>({ kind: "none" });
@@ -66,14 +66,14 @@ export function ProductosView() {
       categoria,
       incluirInactivos,
       page,
-      pageSize: PAGE_SIZE,
+      pageSize,
     });
     if (res.ok) {
       setListState({ kind: "ready", data: res.data });
     } else {
       setListState({ kind: "error", message: res.error });
     }
-  }, [debouncedQuery, categoria, incluirInactivos, page]);
+  }, [debouncedQuery, categoria, incluirInactivos, page, pageSize]);
 
   const cargarCategorias = useCallback(async () => {
     const res = await listarCategorias();
@@ -111,18 +111,15 @@ export function ProductosView() {
     await cargarCategorias();
   }
 
-  const totalPages =
-    listState.kind === "ready" ? Math.max(1, Math.ceil(listState.data.total / PAGE_SIZE)) : 1;
-
   return (
     <div className="flex h-full flex-col bg-white">
-      <header className="flex flex-wrap items-center justify-between gap-4 border-b border-[#e5e7eb] px-6 py-4">
+      <header className="flex flex-wrap items-center justify-between gap-4 border-b border-[#d1d5db] px-6 py-4">
         <div>
-          <h1 className="text-xl font-semibold text-[#1f2937]">Productos</h1>
-          <p className="text-sm text-[#6b7280]">
+          <h1 className="text-xl font-semibold text-[#111827]">Productos</h1>
+          <p className="text-sm text-[#4b5563]">
             Catálogo de materiales, precios s/IVA y c/IVA e importación desde Excel.
             {listState.kind === "ready" && listState.data.ultima_actualizacion !== null && (
-              <span className="ml-2 text-xs text-[#6b7280]">
+              <span className="ml-2 text-xs text-[#4b5563]">
                 (Última actualización:{" "}
                 {formatUltimaActualizacion(listState.data.ultima_actualizacion)})
               </span>
@@ -133,7 +130,7 @@ export function ProductosView() {
           <button
             type="button"
             onClick={() => setModal({ kind: "importar" })}
-            className="rounded-md border border-[#e5e7eb] bg-white px-4 py-2 text-sm font-medium text-[#1f2937] hover:bg-[#f9fafb]"
+            className="rounded-md border border-[#d1d5db] bg-white px-4 py-2 text-sm font-medium text-[#1f2937] hover:bg-[#f3f4f6]"
           >
             Importar Excel
           </button>
@@ -150,7 +147,7 @@ export function ProductosView() {
         </div>
       </header>
 
-      <div className="flex flex-wrap items-center gap-3 border-b border-[#e5e7eb] px-6 py-3">
+      <div className="flex flex-wrap items-center gap-3 border-b border-[#d1d5db] px-6 py-3">
         <input
           type="search"
           aria-label="Buscar productos"
@@ -160,7 +157,7 @@ export function ProductosView() {
             setQuery(e.target.value);
             setPage(1);
           }}
-          className="min-w-[220px] flex-1 rounded-md border border-[#e5e7eb] bg-[#f9fafb] px-3 py-1.5 text-sm text-[#1f2937] focus:border-[#c5171a] focus:outline-none"
+          className="min-w-[220px] flex-1 rounded-md border border-[#d1d5db] bg-[#f9fafb] px-3 py-1.5 text-sm text-[#111827] placeholder:text-[#6b7280] focus:border-[#c5171a] focus:outline-none"
         />
 
         <select
@@ -170,7 +167,7 @@ export function ProductosView() {
             setCategoria(e.target.value);
             setPage(1);
           }}
-          className="rounded-md border border-[#e5e7eb] bg-[#f9fafb] px-3 py-1.5 text-sm text-[#1f2937]"
+          className="rounded-md border border-[#d1d5db] bg-[#f9fafb] px-3 py-1.5 text-sm text-[#111827]"
         >
           <option value="">Todas las categorías</option>
           {categorias.map((cat) => (
@@ -180,7 +177,7 @@ export function ProductosView() {
           ))}
         </select>
 
-        <label className="flex items-center gap-2 text-xs text-[#6b7280] cursor-pointer whitespace-nowrap">
+        <label className="flex items-center gap-2 text-xs font-medium text-[#374151] cursor-pointer whitespace-nowrap">
           <input
             type="checkbox"
             checked={incluirInactivos}
@@ -193,18 +190,18 @@ export function ProductosView() {
         </label>
       </div>
 
-      <div className="flex-1 overflow-y-auto px-6">
+      <div className="scroll-stable flex-1 overflow-y-auto px-6">
         {listState.kind === "loading" && (
-          <p className="py-8 text-sm text-[#6b7280]">Cargando productos...</p>
+          <p className="py-8 text-sm text-[#4b5563]">Cargando productos...</p>
         )}
 
         {listState.kind === "error" && (
           <div className="py-8 text-sm">
-            <p className="text-[#dc2626]">{listState.message}</p>
+            <p className="text-[#b91c1c]">{listState.message}</p>
             <button
               type="button"
               onClick={() => void cargarProductos()}
-              className="mt-3 rounded-md border border-[#e5e7eb] px-3 py-1.5 text-xs font-medium text-[#1f2937] hover:bg-[#f9fafb]"
+              className="mt-3 rounded-md border border-[#d1d5db] px-3 py-1.5 text-xs font-medium text-[#1f2937] hover:bg-[#f3f4f6]"
             >
               Reintentar
             </button>
@@ -212,24 +209,24 @@ export function ProductosView() {
         )}
 
         {listState.kind === "ready" && listState.data.items.length === 0 && (
-          <div className="py-10 text-sm text-[#6b7280]">
+          <div className="py-10 text-sm text-[#4b5563]">
             <p>No se encontraron productos con los filtros actuales.</p>
           </div>
         )}
 
         {listState.kind === "ready" && listState.data.items.length > 0 && (
           <table className="w-full text-left text-sm">
-            <thead className="border-b border-[#e5e7eb] text-xs text-[#6b7280]">
+            <thead className="border-b border-[#d1d5db] text-xs text-[#374151]">
               <tr>
-                <th className="py-3 pr-3 font-medium">Código</th>
-                <th className="py-3 pr-3 font-medium">Descripción</th>
-                <th className="py-3 pr-3 font-medium">Categoría</th>
-                <th className="py-3 pr-3 text-right font-medium">Precio s/IVA</th>
-                <th className="py-3 pr-3 text-right font-medium">Precio c/IVA</th>
-                <th className="py-3 text-right font-medium">Acciones</th>
+                <th className="py-3 pr-3 font-semibold">Código</th>
+                <th className="py-3 pr-3 font-semibold">Descripción</th>
+                <th className="py-3 pr-3 font-semibold">Categoría</th>
+                <th className="py-3 pr-3 text-right font-semibold">Precio s/IVA</th>
+                <th className="py-3 pr-3 text-right font-semibold">Precio c/IVA</th>
+                <th className="py-3 text-right font-semibold">Acciones</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-[#e5e7eb]">
+            <tbody className="divide-y divide-[#d1d5db]">
               {listState.data.items.map((prod) => (
                 <tr
                   key={prod.id}
@@ -266,30 +263,34 @@ export function ProductosView() {
                       },
                     ])
                   }
-                  className={`transition-colors hover:bg-[#eceef1] ${prod.activo ? "" : "opacity-60"}`}
+                  className={`transition-colors hover:bg-[#e5e7eb]/70 ${prod.activo ? "" : "opacity-65"}`}
                 >
-                  <td className="py-2.5 pr-3 font-medium text-[#1f2937]">{prod.codigo}</td>
-                  <td className="py-2.5 pr-3 text-[#1f2937]">
+                  <td className="py-2.5 pr-3 font-medium text-[#111827]">{prod.codigo}</td>
+                  <td className="py-2.5 pr-3 text-[#111827]">
                     {prod.descripcion}
                     {prod.es_precio_comodin && (
-                      <span className="ml-2 text-xs font-medium text-[#ea580c]">Precio manual</span>
+                      <span className="ml-2 inline-flex items-center rounded-full border border-[#fed7aa] bg-[#ffedd5] px-2 py-0.5 text-[11px] font-medium text-[#c2410c]">
+                        Precio manual
+                      </span>
                     )}
                     {!prod.activo && (
-                      <span className="ml-2 text-xs font-medium text-[#dc2626]">Inactivo</span>
+                      <span className="ml-2 inline-flex items-center rounded-full border border-[#fecaca] bg-[#fee2e2] px-2 py-0.5 text-[11px] font-medium text-[#b91c1c]">
+                        Inactivo
+                      </span>
                     )}
                   </td>
-                  <td className="py-2.5 pr-3 text-xs text-[#6b7280]">{prod.categoria ?? "-"}</td>
-                  <td className="py-2.5 pr-3 text-right tabular-nums text-[#6b7280]">
+                  <td className="py-2.5 pr-3 text-xs text-[#374151]">{prod.categoria ?? "-"}</td>
+                  <td className="py-2.5 pr-3 text-right tabular-nums text-[#374151]">
                     {formatMonedaArs(prod.precio_sin_iva_cts)}
                   </td>
-                  <td className="py-2.5 pr-3 text-right font-medium tabular-nums text-[#1f2937]">
+                  <td className="py-2.5 pr-3 text-right font-semibold tabular-nums text-[#111827]">
                     {formatMonedaArs(prod.precio_con_iva_cts)}
                   </td>
                   <td className="py-2.5 text-right whitespace-nowrap">
                     <button
                       type="button"
                       onClick={() => setModal({ kind: "historial", producto: prod })}
-                      className="mr-3 text-xs font-medium text-[#6b7280] hover:text-[#1f2937]"
+                      className="mr-3 text-xs font-medium text-[#374151] hover:text-[#111827]"
                     >
                       Historial
                     </button>
@@ -312,32 +313,19 @@ export function ProductosView() {
       </div>
 
       {listState.kind === "ready" && listState.data.total > 0 && (
-        <div className="flex items-center justify-between border-t border-[#e5e7eb] px-6 py-2.5 text-xs text-[#6b7280]">
-          <span className="tabular-nums">
-            {listState.data.total} {listState.data.total === 1 ? "producto" : "productos"}
-          </span>
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              disabled={page <= 1}
-              onClick={() => setPage((p) => Math.max(1, p - 1))}
-              className="rounded border border-[#e5e7eb] px-2.5 py-1 text-[#1f2937] disabled:opacity-40"
-            >
-              Anterior
-            </button>
-            <span className="tabular-nums">
-              {page} / {totalPages}
-            </span>
-            <button
-              type="button"
-              disabled={page >= totalPages}
-              onClick={() => setPage((p) => p + 1)}
-              className="rounded border border-[#e5e7eb] px-2.5 py-1 text-[#1f2937] disabled:opacity-40"
-            >
-              Siguiente
-            </button>
-          </div>
-        </div>
+        <PaginationBar
+          total={listState.data.total}
+          itemLabelSingular="producto"
+          itemLabelPlural="productos"
+          page={page}
+          pageSize={pageSize}
+          onPageChange={setPage}
+          onPageSizeChange={(size) => {
+            setPageSize(size);
+            savePageSize("productos", size);
+            setPage(1);
+          }}
+        />
       )}
 
       {modal.kind === "nuevo" && (

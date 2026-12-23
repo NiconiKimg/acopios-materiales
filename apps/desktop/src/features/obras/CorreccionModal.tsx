@@ -199,13 +199,13 @@ export function CorreccionModal({ modo, onSaved, onCancel }: CorreccionModalProp
   const danger = modo.kind === "anular" || modo.kind === "revertir";
 
   return (
-    <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/30 p-4">
-      <dialog
-        open
-        aria-modal="true"
-        aria-label={title}
-        className="anim-pop-in m-0 w-full max-w-lg rounded-lg border border-[#e5e7eb] bg-white p-0 text-[#1f2937] shadow-xl"
-      >
+    <dialog
+      open
+      aria-modal="true"
+      aria-label={title}
+      className="fixed inset-0 z-50 m-0 flex h-full w-full max-w-none items-center justify-center border-0 bg-black/30 p-4 text-[#1f2937]"
+    >
+      <div className="anim-pop-in w-full max-w-lg rounded-lg border border-[#d1d5db] bg-white shadow-xl">
         <div className="flex items-center justify-between border-b border-[#e5e7eb] px-6 py-4">
           <h2 className="text-base font-semibold">{title}</h2>
           <CloseButton onClick={onCancel} disabled={busy} />
@@ -404,7 +404,7 @@ export function CorreccionModal({ modo, onSaved, onCancel }: CorreccionModalProp
             </button>
           </div>
         </form>
-      </dialog>
-    </div>
+      </div>
+    </dialog>
   );
 }

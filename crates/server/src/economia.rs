@@ -863,3 +863,134 @@ pub(crate) fn normalizar_equipo(equipo: Option<&str>) -> String {
         .unwrap_or("equipo-desconocido")
         .to_owned()
 }
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ObraConDeudaItem {
+    pub obra_id: i64,
+    pub obra_nombre: String,
+    pub cliente_id: i64,
+    pub cliente_nombre: String,
+    pub saldo_acopios_cts: i64,
+    pub saldo_entregas_directas_cts: i64,
+    pub deuda_total_cts: i64,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, FromRow)]
+pub struct AcopioAntiguoItem {
+    pub acopio_id: i64,
+    pub obra_id: i64,
+    pub obra_nombre: String,
+    pub cliente_id: i64,
+    pub cliente_nombre: String,
+    pub producto_descripcion: String,
+    pub cantidad_pendiente_m: i64,
+    pub fecha_ultima_actividad: String,
+    pub dias_sin_retiro: i64,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AlertasInicioResponse {
+    pub obras_con_deuda: Vec<ObraConDeudaItem>,
+    pub acopios_antiguos: Vec<AcopioAntiguoItem>,
+}
+
+/// Calcula en SQL las obras con saldo negativo o entregas directas pendientes y los acopios vigentes sin retiros hace más de 90 días.
+pub async fn obtener_alertas_inicio(
+    State(state): State<AppState>,
+) -> Result<Json<AlertasInicioResponse>, ApiError> {
+    let pool = state.pool();
+
+    let obras: Vec<(i64, String, i64, String)> = sqlx::query_as(
+        "SELECT
+             o.id, o.nombre, c.id,
+             CASE
+                 WHEN c.apellido IS NULL OR trim(c.apellido) = '' THEN c.nombre_razon_social
+                 ELSE c.apellido || ', ' || c.nombre_razon_social
+             END AS cliente_nombre
+         FROM obras o
+         INNER JOIN clientes c ON c.id = o.cliente_id
+         WHERE o.estado != 'INACTIVA'",
+    )
+    .fetch_all(pool)
+    .await?;
+
+    let mut obras_con_deuda = Vec::new();
+    for (obra_id, obra_nombre, cliente_id, cliente_nombre) in obras {
+        let saldos = calcular_saldos_obra_pool(pool, obra_id).await?;
+        let deuda_acopios = if saldos.saldo_acopios_cts < 0 {
+            -saldos.saldo_acopios_cts
+        } else {
+            0
+        };
+        let deuda_directa = saldos.saldo_entregas_directas_cts.max(0);
+        let deuda_total_cts = deuda_acopios.saturating_add(deuda_directa);
+        if deuda_total_cts > 0 {
+            obras_con_deuda.push(ObraConDeudaItem {
+                obra_id,
+                obra_nombre,
+                cliente_id,
+                cliente_nombre,
+                saldo_acopios_cts: saldos.saldo_acopios_cts,
+                saldo_entregas_directas_cts: saldos.saldo_entregas_directas_cts,
+                deuda_total_cts,
+            });
+        }
+    }
+    obras_con_deuda.sort_by_key(|item| std::cmp::Reverse(item.deuda_total_cts));
+    obras_con_deuda.truncate(8);
+
+    let acopios_antiguos: Vec<AcopioAntiguoItem> = sqlx::query_as(
+        "SELECT
+             acopio_id, obra_id, obra_nombre, cliente_id, cliente_nombre,
+             producto_descripcion, cantidad_pendiente_m, fecha_ultima_actividad, dias_sin_retiro
+         FROM (
+             SELECT
+                 a.id AS acopio_id,
+                 o.id AS obra_id,
+                 o.nombre AS obra_nombre,
+                 c.id AS cliente_id,
+                 CASE
+                     WHEN c.apellido IS NULL OR trim(c.apellido) = '' THEN c.nombre_razon_social
+                     ELSE c.apellido || ', ' || c.nombre_razon_social
+                 END AS cliente_nombre,
+                 p.descripcion AS producto_descripcion,
+                 (a.cantidad_comprometida_m - a.cantidad_entregada_m) AS cantidad_pendiente_m,
+                 COALESCE(
+                     (
+                         SELECT MAX(e.fecha_entrega)
+                         FROM detalles_entrega d
+                         INNER JOIN entregas e ON e.id = d.entrega_id
+                         WHERE d.acopio_id = a.id AND d.estado = 'CONFIRMADO'
+                     ),
+                     a.fecha
+                 ) AS fecha_ultima_actividad,
+                 CAST(
+                     julianday('now') - julianday(COALESCE(
+                         (
+                             SELECT MAX(e.fecha_entrega)
+                             FROM detalles_entrega d
+                             INNER JOIN entregas e ON e.id = d.entrega_id
+                             WHERE d.acopio_id = a.id AND d.estado = 'CONFIRMADO'
+                         ),
+                         a.fecha
+                     )) AS INTEGER
+                 ) AS dias_sin_retiro
+             FROM acopios a
+             INNER JOIN obras o ON o.id = a.obra_id
+             INNER JOIN clientes c ON c.id = o.cliente_id
+             INNER JOIN productos p ON p.id = a.producto_id
+             WHERE a.estado = 'VIGENTE'
+               AND (a.cantidad_comprometida_m - a.cantidad_entregada_m) > 0
+         )
+         WHERE dias_sin_retiro >= 90
+         ORDER BY dias_sin_retiro DESC, acopio_id ASC
+         LIMIT 8",
+    )
+    .fetch_all(pool)
+    .await?;
+
+    Ok(Json(AlertasInicioResponse {
+        obras_con_deuda,
+        acopios_antiguos,
+    }))
+}

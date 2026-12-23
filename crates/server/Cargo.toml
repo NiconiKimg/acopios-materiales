@@ -16,6 +16,7 @@ path = "src/main.rs"
 [dependencies]
 axum.workspace = true
 pedemonte-domain = { path = "../domain" }
+rust_xlsxwriter.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 sqlx.workspace = true
@@ -26,5 +27,6 @@ tracing.workspace = true
 tracing-subscriber.workspace = true
 
 [dev-dependencies]
+calamine.workspace = true
 http-body-util = "0.1"
 tower = { version = "0.5", features = ["util"] }

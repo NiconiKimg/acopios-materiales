@@ -1112,3 +1112,102 @@ export function registrarCambioAcopio(
     baseUrl,
   );
 }
+
+export interface ObraConDeudaItem {
+  obra_id: number;
+  obra_nombre: string;
+  cliente_id: number;
+  cliente_nombre: string;
+  saldo_acopios_cts: number;
+  saldo_entregas_directas_cts: number;
+  deuda_total_cts: number;
+}
+
+export interface AcopioAntiguoItem {
+  acopio_id: number;
+  obra_id: number;
+  obra_nombre: string;
+  cliente_id: number;
+  cliente_nombre: string;
+  producto_descripcion: string;
+  cantidad_pendiente_m: number;
+  fecha_ultima_actividad: string;
+  dias_sin_retiro: number;
+}
+
+export interface AlertasInicioResponse {
+  obras_con_deuda: ObraConDeudaItem[];
+  acopios_antiguos: AcopioAntiguoItem[];
+}
+
+export function obtenerAlertasInicio(
+  baseUrl: string = DEFAULT_SERVER_URL,
+): Promise<ApiResult<AlertasInicioResponse>> {
+  return requestJson(
+    "/inicio/alertas",
+    (raw) => {
+      if (
+        !isRecord(raw) ||
+        !Array.isArray(raw.obras_con_deuda) ||
+        !Array.isArray(raw.acopios_antiguos)
+      ) {
+        return null;
+      }
+      const obras_con_deuda: ObraConDeudaItem[] = [];
+      for (const item of raw.obras_con_deuda) {
+        if (
+          !isRecord(item) ||
+          !isNumber(item.obra_id) ||
+          !isString(item.obra_nombre) ||
+          !isNumber(item.cliente_id) ||
+          !isString(item.cliente_nombre) ||
+          !isNumber(item.saldo_acopios_cts) ||
+          !isNumber(item.saldo_entregas_directas_cts) ||
+          !isNumber(item.deuda_total_cts)
+        ) {
+          return null;
+        }
+        obras_con_deuda.push({
+          obra_id: item.obra_id,
+          obra_nombre: item.obra_nombre,
+          cliente_id: item.cliente_id,
+          cliente_nombre: item.cliente_nombre,
+          saldo_acopios_cts: item.saldo_acopios_cts,
+          saldo_entregas_directas_cts: item.saldo_entregas_directas_cts,
+          deuda_total_cts: item.deuda_total_cts,
+        });
+      }
+      const acopios_antiguos: AcopioAntiguoItem[] = [];
+      for (const item of raw.acopios_antiguos) {
+        if (
+          !isRecord(item) ||
+          !isNumber(item.acopio_id) ||
+          !isNumber(item.obra_id) ||
+          !isString(item.obra_nombre) ||
+          !isNumber(item.cliente_id) ||
+          !isString(item.cliente_nombre) ||
+          !isString(item.producto_descripcion) ||
+          !isNumber(item.cantidad_pendiente_m) ||
+          !isString(item.fecha_ultima_actividad) ||
+          !isNumber(item.dias_sin_retiro)
+        ) {
+          return null;
+        }
+        acopios_antiguos.push({
+          acopio_id: item.acopio_id,
+          obra_id: item.obra_id,
+          obra_nombre: item.obra_nombre,
+          cliente_id: item.cliente_id,
+          cliente_nombre: item.cliente_nombre,
+          producto_descripcion: item.producto_descripcion,
+          cantidad_pendiente_m: item.cantidad_pendiente_m,
+          fecha_ultima_actividad: item.fecha_ultima_actividad,
+          dias_sin_retiro: item.dias_sin_retiro,
+        });
+      }
+      return { obras_con_deuda, acopios_antiguos };
+    },
+    {},
+    baseUrl,
+  );
+}

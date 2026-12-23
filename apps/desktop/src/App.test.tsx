@@ -27,13 +27,16 @@ function mockFetch(minClientVersion: string) {
 }
 
 describe("App", () => {
-  it("muestra la barra lateral con la marca y el estado del servidor", async () => {
+  it("muestra la barra lateral con la marca y oculta la versión del servidor en la barra principal", async () => {
     mockFetch("0.1.0");
     render(<App />);
 
     expect(screen.getByAltText("Pedemonte Materiales")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Clientes y Obras" })).toBeInTheDocument();
-    expect(await screen.findByText(/Servidor v0\.1\.0/)).toBeInTheDocument();
+    expect(screen.queryByText(/Servidor v0\.1\.0/)).not.toBeInTheDocument();
+
+    fireEvent.keyDown(window, { key: "6", altKey: true });
+    expect(await screen.findByText("v0.1.0")).toBeInTheDocument();
   });
 
   it("advierte cuando la versión del cliente es incompatible", async () => {

@@ -198,7 +198,7 @@ pub async fn listar_productos(
     let pattern = query
         .q
         .as_deref()
-        .map(str::trim)
+        .map(crate::search::normalize_query)
         .filter(|s| !s.is_empty())
         .map(|s| format!("%{s}%"));
     let categoria = query
@@ -207,45 +207,43 @@ pub async fn listar_productos(
         .map(str::trim)
         .filter(|s| !s.is_empty());
 
-    let total: i64 = sqlx::query_scalar(
-        "SELECT COUNT(*)
-         FROM productos p
-         WHERE (?1 = 1 OR p.activo = 1)
+    let norm_codigo = crate::search::sql_norm("p.codigo");
+    let norm_desc = crate::search::sql_norm("p.descripcion");
+    let norm_cat = crate::search::sql_norm("COALESCE(p.categoria, '')");
+    let where_sql = format!(
+        "WHERE (?1 = 1 OR p.activo = 1)
            AND (?2 IS NULL OR p.categoria = ?2)
            AND (
                ?3 IS NULL
-               OR p.codigo LIKE ?3
-               OR p.descripcion LIKE ?3
-               OR COALESCE(p.categoria, '') LIKE ?3
-           )",
-    )
-    .bind(i64::from(incluir_inactivos))
-    .bind(categoria)
-    .bind(pattern.as_deref())
-    .fetch_one(state.pool())
-    .await?;
+               OR {norm_codigo} LIKE ?3
+               OR {norm_desc} LIKE ?3
+               OR {norm_cat} LIKE ?3
+           )"
+    );
 
-    let rows: Vec<ProductoRow> = sqlx::query_as(
+    let count_sql = format!("SELECT COUNT(*) FROM productos p {where_sql}");
+    let total: i64 = sqlx::query_scalar(&count_sql)
+        .bind(i64::from(incluir_inactivos))
+        .bind(categoria)
+        .bind(pattern.as_deref())
+        .fetch_one(state.pool())
+        .await?;
+
+    let data_sql = format!(
         "SELECT id, codigo, descripcion, categoria, precio_sin_iva_cts, precio_con_iva_cts, activo, actualizado_en
          FROM productos p
-         WHERE (?1 = 1 OR p.activo = 1)
-           AND (?2 IS NULL OR p.categoria = ?2)
-           AND (
-               ?3 IS NULL
-               OR p.codigo LIKE ?3
-               OR p.descripcion LIKE ?3
-               OR COALESCE(p.categoria, '') LIKE ?3
-           )
+         {where_sql}
          ORDER BY p.activo DESC, p.descripcion ASC, p.codigo ASC
-         LIMIT ?4 OFFSET ?5",
-    )
-    .bind(i64::from(incluir_inactivos))
-    .bind(categoria)
-    .bind(pattern.as_deref())
-    .bind(page_size)
-    .bind(offset)
-    .fetch_all(state.pool())
-    .await?;
+         LIMIT ?4 OFFSET ?5"
+    );
+    let rows: Vec<ProductoRow> = sqlx::query_as(&data_sql)
+        .bind(i64::from(incluir_inactivos))
+        .bind(categoria)
+        .bind(pattern.as_deref())
+        .bind(page_size)
+        .bind(offset)
+        .fetch_all(state.pool())
+        .await?;
 
     let ultima_actualizacion: Option<String> =
         sqlx::query_scalar("SELECT MAX(actualizado_en) FROM productos")
