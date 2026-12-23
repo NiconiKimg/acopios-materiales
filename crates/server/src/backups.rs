@@ -645,12 +645,39 @@ pub async fn descargar_backup_handler(
         .into_response())
 }
 
-fn remove_wal_sidecars(db_path: &Path) {
+async fn remove_wal_sidecars(db_path: &Path) -> Result<(), String> {
     for suffix in ["-wal", "-shm"] {
         let mut os = db_path.as_os_str().to_os_string();
         os.push(suffix);
-        let _ = fs::remove_file(PathBuf::from(os));
+        let sidecar = PathBuf::from(os);
+        if !sidecar.exists() {
+            continue;
+        }
+        let mut last_err = String::new();
+        for attempt in 0..10 {
+            match fs::remove_file(&sidecar) {
+                Ok(()) => {
+                    last_err.clear();
+                    break;
+                }
+                Err(err) if err.kind() == std::io::ErrorKind::NotFound => {
+                    last_err.clear();
+                    break;
+                }
+                Err(err) => {
+                    last_err = err.to_string();
+                    tokio::time::sleep(Duration::from_millis(60 * (attempt + 1))).await;
+                }
+            }
+        }
+        if !last_err.is_empty() && sidecar.exists() {
+            return Err(format!(
+                "No se pudo eliminar archivo temporal SQLite '{}': {last_err}",
+                sidecar.display()
+            ));
+        }
     }
+    Ok(())
 }
 
 pub async fn restaurar_backup_handler(
@@ -724,10 +751,26 @@ pub async fn restaurar_backup_handler(
         })?;
     let emergency_path = PathBuf::from(&emergency.ruta_archivo);
 
-    current_pool.close().await;
-    remove_wal_sidecars(&active_db_path);
+    // Conservar todos los registros de backups conocidos (incluidos los creados después del punto restaurado y PRE_RESTORE).
+    let backup_history_snapshot: Vec<BackupRow> = sqlx::query_as(
+        "SELECT id, ruta_archivo, tamano_bytes, sha256, version_esquema, tipo, estado, detalle_error, fecha_hora
+         FROM registros_backup
+         ORDER BY id ASC",
+    )
+    .fetch_all(&current_pool)
+    .await
+    .unwrap_or_default();
 
-    let copy_res = copy_with_retry(&backup_path, &active_db_path);
+    let _ = sqlx::query("PRAGMA wal_checkpoint(TRUNCATE);")
+        .execute(&current_pool)
+        .await;
+    current_pool.close().await;
+
+    let sidecar_res = remove_wal_sidecars(&active_db_path).await;
+    let copy_res = match sidecar_res {
+        Ok(()) => copy_with_retry(&backup_path, &active_db_path).await,
+        Err(err) => Err(err),
+    };
     let reopen_res = match copy_res {
         Ok(()) => init_pool(&db_url).await.map_err(|err| err.to_string()),
         Err(err) => Err(err),
@@ -767,6 +810,33 @@ pub async fn restaurar_backup_handler(
         }
     };
 
+    // Re-sincronizar historial de backups en la BD restaurada evitando duplicados por ruta.
+    for row in backup_history_snapshot {
+        let exists: Option<i64> =
+            sqlx::query_scalar("SELECT 1 FROM registros_backup WHERE ruta_archivo = ? LIMIT 1")
+                .bind(&row.ruta_archivo)
+                .fetch_optional(&new_pool)
+                .await
+                .ok()
+                .flatten();
+        if exists.is_none() {
+            let _ = sqlx::query(
+                "INSERT INTO registros_backup (ruta_archivo, tamano_bytes, sha256, version_esquema, tipo, estado, detalle_error, fecha_hora)
+                 VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+            )
+            .bind(&row.ruta_archivo)
+            .bind(row.tamano_bytes)
+            .bind(&row.sha256)
+            .bind(&row.version_esquema)
+            .bind(&row.tipo)
+            .bind(&row.estado)
+            .bind(&row.detalle_error)
+            .bind(&row.fecha_hora)
+            .execute(&new_pool)
+            .await;
+        }
+    }
+
     state.swap_pool(new_pool);
 
     Ok(Json(ResultadoRestauracion {
@@ -779,14 +849,14 @@ pub async fn restaurar_backup_handler(
     }))
 }
 
-fn copy_with_retry(src: &Path, dst: &Path) -> Result<(), String> {
+async fn copy_with_retry(src: &Path, dst: &Path) -> Result<(), String> {
     let mut last_err = String::new();
-    for attempt in 0..5 {
+    for attempt in 0..10 {
         match fs::copy(src, dst) {
             Ok(_) => return Ok(()),
             Err(err) => {
                 last_err = err.to_string();
-                std::thread::sleep(Duration::from_millis(80 * (attempt + 1)));
+                tokio::time::sleep(Duration::from_millis(60 * (attempt + 1))).await;
             }
         }
     }
@@ -801,8 +871,8 @@ async fn rollback_from_emergency(
     db_url: &str,
     state: &AppState,
 ) -> Result<(), String> {
-    remove_wal_sidecars(active_db_path);
-    copy_with_retry(emergency_path, active_db_path)?;
+    remove_wal_sidecars(active_db_path).await?;
+    copy_with_retry(emergency_path, active_db_path).await?;
     let restored_pool = init_pool(db_url).await.map_err(|err| err.to_string())?;
     state.swap_pool(restored_pool);
     Ok(())

@@ -183,13 +183,19 @@ async fn tc_019_rechaza_backup_corrupto_y_restaura_con_copia_de_emergencia() {
         )
         .await
         .expect("respuesta");
-    assert_eq!(res_restore.status(), StatusCode::OK);
+    let status = res_restore.status();
     let body = res_restore
         .into_body()
         .collect()
         .await
         .expect("body")
         .to_bytes();
+    assert_eq!(
+        status,
+        StatusCode::OK,
+        "restore error: {}",
+        String::from_utf8_lossy(&body)
+    );
     let parsed: ResultadoRestauracion = serde_json::from_slice(&body).expect("json restore");
     assert!(parsed.backup_emergencia_id > 0);
     assert_eq!(parsed.schema_version, "0003");
@@ -201,6 +207,15 @@ async fn tc_019_rechaza_backup_corrupto_y_restaura_con_copia_de_emergencia() {
         .await
         .expect("conteo tras restore");
     assert_eq!(count_after, 1);
+
+    // El historial de backups debe conservar tanto el backup restaurado como la copia PRE_RESTORE.
+    let preserved_types: Vec<String> =
+        sqlx::query_scalar("SELECT tipo FROM registros_backup ORDER BY id ASC")
+            .fetch_all(&active_pool)
+            .await
+            .expect("historial backups");
+    assert!(preserved_types.iter().any(|t| t == "PRE_RESTORE"));
+    assert!(preserved_types.len() >= 3);
 
     // Verificar que la copia PRE_RESTORE tiene los 2 clientes originales.
     let backups_dir = dir.join("backups");

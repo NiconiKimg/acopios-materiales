@@ -117,6 +117,7 @@ pub struct DetalleCompletoEntregaResponse {
     pub entrega: EntregaResponse,
     pub obra_nombre: String,
     pub cliente_nombre: String,
+    pub cliente_telefono: String,
     pub detalles: Vec<DetalleEntregaResponse>,
     pub entregas_directas: Vec<EntregaDirectaResponse>,
 }
@@ -207,6 +208,7 @@ struct EntregaCabeceraRow {
     obra_id: i64,
     obra_nombre: String,
     cliente_nombre: String,
+    cliente_telefono: String,
     fecha_entrega: String,
     retirador_nombre: String,
     retirador_dni: String,
@@ -1048,6 +1050,7 @@ pub async fn obtener_entrega(
                  WHEN c.apellido IS NULL OR trim(c.apellido) = '' THEN c.nombre_razon_social
                  ELSE c.apellido || ', ' || c.nombre_razon_social
              END AS cliente_nombre,
+             c.telefono AS cliente_telefono,
              e.fecha_entrega,
              e.retirador_nombre,
              e.retirador_dni,
@@ -1110,6 +1113,7 @@ pub async fn obtener_entrega(
         }),
         obra_nombre: header.obra_nombre,
         cliente_nombre: header.cliente_nombre,
+        cliente_telefono: header.cliente_telefono,
         detalles: det_rows
             .into_iter()
             .map(DetalleEntregaResponse::try_from)
