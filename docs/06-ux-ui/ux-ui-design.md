@@ -118,7 +118,7 @@ Toda pantalla y listado debe contemplar:
 | :--- | :--- |
 | **Cargando** | Indicador liviano o esqueleto discreto sin bloquear toda la ventana. |
 | **Sin resultados** | Mensaje claro + acción contextual (ej. "Limpiar filtros" o "Registrar cliente"). |
-| **Datos disponibles** | Tabla o ficha limpia con jerarquía visual clara y paginación en servidor. |
+| **Datos disponibles** | Tabla o ficha limpia con jerarquía visual clara, aire lateral derecho en la última columna (`scrollbar-gutter: stable`) y paginación en servidor con selector de tamaño (`10`, `20`, `50`, `100`) recordado por equipo. |
 | **Error** | Aviso comprensible con motivo y opción de reintentar (incluyendo caída de conexión con `pedemonte-server`). |
 | **Confirmación** | Diálogo propio de la app para bajas, anulaciones, reversiones, restauración de backup o descarte de cambios. |
 | **Operación exitosa** | Notificación breve no intrusiva que desaparece automáticamente. |
@@ -155,7 +155,7 @@ Se mantiene la identidad visual del diseño anterior ([DEC-014](../01-business/d
 
 ## Documentos PDF de salida
 
-Los 4 PDFs comparten encabezado rojo `#c5171a` con logotipo blanco SVG y los datos editables de `configuracion_negocio` (`RN-023`, `RN-024`):
+Los 4 PDFs comparten encabezado rojo `#c5171a` con logotipo blanco SVG y los datos editables de `configuracion_negocio` (`RN-023`, `RN-024`), y se abren en una **vista previa modal** con visor nativo de PDF que permite **revisar**, **imprimir** directamente y **elegir dónde guardar** el archivo (**Guardar como...** mediante File System Access API con respaldo de descarga directa; el mismo diálogo aplica al exportar Excel por cliente):
 
 1. **Remito de entrega:** **solo cantidades, sin precios ni importes**, datos de cliente/obra/retirador y 3 espacios de firma (`Firma Emisor`, `Aclaración / Sello`, `Firma y Aclaración Receptor`).
 2. **Resumen de estado de cuenta de una obra:** saldo de acopios, saldo de entregas directas / deuda, detalle de acopios y movimientos.
