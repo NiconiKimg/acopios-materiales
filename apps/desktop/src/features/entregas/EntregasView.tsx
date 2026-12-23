@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useState } from "react";
 import { CloseButton } from "../../components/CloseButton";
 import { useContextMenu } from "../../components/ContextMenu";
+import { PaginationBar, getSavedPageSize, savePageSize } from "../../components/PaginationBar";
+import { PdfPreviewModal } from "../../components/PdfPreviewModal";
 import { StatusBadge } from "../../components/StatusBadge";
 import { useToast } from "../../components/ToastProvider";
 import { type ObraSelectorItem, listarObrasSelector } from "../../lib/clientesApi";
-import { descargarArchivo } from "../../lib/documentosApi";
 import {
   copyToClipboard,
   formatFechaCorta,
@@ -21,8 +22,6 @@ import {
 import { useDebouncedValue } from "../../lib/useDebouncedValue";
 import { CorreccionModal, type ModoCorreccionModal } from "../obras/CorreccionModal";
 
-const PAGE_SIZE = 20;
-
 export function EntregasView() {
   const { notify } = useToast();
   const { openMenu } = useContextMenu();
@@ -32,6 +31,7 @@ export function EntregasView() {
   const [hasta, setHasta] = useState("");
   const [obraId, setObraId] = useState<string>("");
   const [obras, setObras] = useState<ObraSelectorItem[]>([]);
+  const [pageSize, setPageSize] = useState(() => getSavedPageSize("entregas", 20));
   const [page, setPage] = useState(1);
   const [items, setItems] = useState<EntregaListaItem[]>([]);
   const [total, setTotal] = useState(0);
@@ -39,6 +39,11 @@ export function EntregasView() {
   const [error, setError] = useState<string | null>(null);
   const [detalle, setDetalle] = useState<DetalleCompletoEntrega | null>(null);
   const [correccionModo, setCorreccionModo] = useState<ModoCorreccionModal | null>(null);
+  const [pdfPreview, setPdfPreview] = useState<{
+    titulo: string;
+    path: string;
+    filename: string;
+  } | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -64,7 +69,7 @@ export function EntregasView() {
         ? { obraId: parsedObraId }
         : {}),
       page,
-      pageSize: PAGE_SIZE,
+      pageSize,
     });
     setLoading(false);
     if (!res.ok) {
@@ -73,7 +78,7 @@ export function EntregasView() {
     }
     setItems(res.data.items);
     setTotal(res.data.total);
-  }, [debouncedQuery, desde, hasta, obraId, page]);
+  }, [debouncedQuery, desde, hasta, obraId, page, pageSize]);
 
   useEffect(() => {
     void cargar();
@@ -88,14 +93,12 @@ export function EntregasView() {
     setDetalle(res.data);
   }
 
-  async function descargarRemitoPdf(id: number) {
-    const filename = `remito-entrega-${String(id).padStart(6, "0")}.pdf`;
-    const res = await descargarArchivo(`/entregas/${id}/pdf`, filename);
-    if (!res.ok) {
-      notify(res.error, "error");
-      return;
-    }
-    notify(`Remito PDF generado (${res.data}).`, "success");
+  function abrirRemitoPdf(id: number) {
+    setPdfPreview({
+      titulo: `Remito de entrega #${id}`,
+      path: `/entregas/${id}/pdf`,
+      filename: `remito-entrega-${String(id).padStart(6, "0")}.pdf`,
+    });
   }
 
   async function enviarWhatsAppEntrega(id: number) {
@@ -128,8 +131,6 @@ export function EntregasView() {
     }
     window.open(url, "_blank", "noopener,noreferrer");
   }
-
-  const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
 
   return (
     <div className="flex h-full flex-col bg-white">
@@ -189,7 +190,7 @@ export function EntregasView() {
         />
       </div>
 
-      <div className="flex-1 overflow-y-auto px-6">
+      <div className="scroll-stable flex-1 overflow-y-auto px-6">
         {loading && <p className="py-8 text-sm text-[#4b5563]">Cargando entregas...</p>}
         {!loading && error !== null && <p className="py-8 text-sm text-[#b91c1c]">{error}</p>}
         {!loading && error === null && items.length === 0 && (
@@ -227,7 +228,7 @@ export function EntregasView() {
                         {
                           id: "pdf",
                           label: "Generar remito PDF (sin precios)",
-                          onSelect: () => void descargarRemitoPdf(ent.id),
+                          onSelect: () => abrirRemitoPdf(ent.id),
                         },
                         {
                           id: "whatsapp",
@@ -285,7 +286,7 @@ export function EntregasView() {
                     <td className="py-2.5 text-right whitespace-nowrap">
                       <button
                         type="button"
-                        onClick={() => void descargarRemitoPdf(ent.id)}
+                        onClick={() => abrirRemitoPdf(ent.id)}
                         className="mr-3 text-xs font-medium text-[#374151] hover:text-[#111827]"
                       >
                         PDF
@@ -307,30 +308,19 @@ export function EntregasView() {
       </div>
 
       {total > 0 && (
-        <div className="flex items-center justify-between border-t border-[#d1d5db] px-6 py-2.5 text-xs text-[#374151]">
-          <span className="tabular-nums">{total} entregas</span>
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              disabled={page <= 1}
-              onClick={() => setPage((p) => Math.max(1, p - 1))}
-              className="rounded border border-[#d1d5db] px-2.5 py-1 text-[#111827] disabled:opacity-40"
-            >
-              Anterior
-            </button>
-            <span className="tabular-nums">
-              {page} / {totalPages}
-            </span>
-            <button
-              type="button"
-              disabled={page >= totalPages}
-              onClick={() => setPage((p) => p + 1)}
-              className="rounded border border-[#d1d5db] px-2.5 py-1 text-[#111827] disabled:opacity-40"
-            >
-              Siguiente
-            </button>
-          </div>
-        </div>
+        <PaginationBar
+          total={total}
+          itemLabelSingular="entrega"
+          itemLabelPlural="entregas"
+          page={page}
+          pageSize={pageSize}
+          onPageChange={setPage}
+          onPageSizeChange={(size) => {
+            setPageSize(size);
+            savePageSize("entregas", size);
+            setPage(1);
+          }}
+        />
       )}
 
       {detalle !== null && (
@@ -417,6 +407,15 @@ export function EntregasView() {
             void cargar();
           }}
           onCancel={() => setCorreccionModo(null)}
+        />
+      )}
+
+      {pdfPreview !== null && (
+        <PdfPreviewModal
+          titulo={pdfPreview.titulo}
+          path={pdfPreview.path}
+          filename={pdfPreview.filename}
+          onClose={() => setPdfPreview(null)}
         />
       )}
     </div>

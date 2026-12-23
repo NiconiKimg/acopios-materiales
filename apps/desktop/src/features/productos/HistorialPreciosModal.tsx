@@ -133,7 +133,7 @@ export function HistorialPreciosModal({ producto, onClose }: HistorialPreciosMod
           <CloseButton onClick={onClose} />
         </div>
 
-        <div className="mt-4 flex-1 overflow-y-auto">
+        <div className="scroll-stable mt-4 flex-1 overflow-y-auto">
           {loading && <p className="py-6 text-sm text-[#4b5563]">Cargando historial...</p>}
           {error !== null && <p className="py-6 text-sm text-[#b91c1c]">{error}</p>}
           {!loading && error === null && entries.length === 0 && (

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { useContextMenu } from "../../components/ContextMenu";
+import { PaginationBar, getSavedPageSize, savePageSize } from "../../components/PaginationBar";
 import { useToast } from "../../components/ToastProvider";
 import { copyToClipboard } from "../../lib/formatters";
 import { useDebouncedValue } from "../../lib/useDebouncedValue";
@@ -16,8 +17,6 @@ import {
 import { HistorialPreciosModal } from "./HistorialPreciosModal";
 import { ImportarExcelModal } from "./ImportarExcelModal";
 import { ProductoFormModal } from "./ProductoFormModal";
-
-const PAGE_SIZE = 30;
 
 type ListState =
   | { kind: "loading" }
@@ -53,6 +52,7 @@ export function ProductosView() {
   const [categoria, setCategoria] = useState("");
   const [categorias, setCategorias] = useState<string[]>([]);
   const [incluirInactivos, setIncluirInactivos] = useState(false);
+  const [pageSize, setPageSize] = useState(() => getSavedPageSize("productos", 20));
   const [page, setPage] = useState(1);
   const [listState, setListState] = useState<ListState>({ kind: "loading" });
   const [modal, setModal] = useState<ModalState>({ kind: "none" });
@@ -66,14 +66,14 @@ export function ProductosView() {
       categoria,
       incluirInactivos,
       page,
-      pageSize: PAGE_SIZE,
+      pageSize,
     });
     if (res.ok) {
       setListState({ kind: "ready", data: res.data });
     } else {
       setListState({ kind: "error", message: res.error });
     }
-  }, [debouncedQuery, categoria, incluirInactivos, page]);
+  }, [debouncedQuery, categoria, incluirInactivos, page, pageSize]);
 
   const cargarCategorias = useCallback(async () => {
     const res = await listarCategorias();
@@ -110,9 +110,6 @@ export function ProductosView() {
     await cargarProductos();
     await cargarCategorias();
   }
-
-  const totalPages =
-    listState.kind === "ready" ? Math.max(1, Math.ceil(listState.data.total / PAGE_SIZE)) : 1;
 
   return (
     <div className="flex h-full flex-col bg-white">
@@ -193,7 +190,7 @@ export function ProductosView() {
         </label>
       </div>
 
-      <div className="flex-1 overflow-y-auto px-6">
+      <div className="scroll-stable flex-1 overflow-y-auto px-6">
         {listState.kind === "loading" && (
           <p className="py-8 text-sm text-[#4b5563]">Cargando productos...</p>
         )}
@@ -316,32 +313,19 @@ export function ProductosView() {
       </div>
 
       {listState.kind === "ready" && listState.data.total > 0 && (
-        <div className="flex items-center justify-between border-t border-[#d1d5db] px-6 py-2.5 text-xs text-[#374151]">
-          <span className="tabular-nums">
-            {listState.data.total} {listState.data.total === 1 ? "producto" : "productos"}
-          </span>
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              disabled={page <= 1}
-              onClick={() => setPage((p) => Math.max(1, p - 1))}
-              className="rounded border border-[#d1d5db] px-2.5 py-1 text-[#111827] disabled:opacity-40"
-            >
-              Anterior
-            </button>
-            <span className="tabular-nums">
-              {page} / {totalPages}
-            </span>
-            <button
-              type="button"
-              disabled={page >= totalPages}
-              onClick={() => setPage((p) => p + 1)}
-              className="rounded border border-[#d1d5db] px-2.5 py-1 text-[#111827] disabled:opacity-40"
-            >
-              Siguiente
-            </button>
-          </div>
-        </div>
+        <PaginationBar
+          total={listState.data.total}
+          itemLabelSingular="producto"
+          itemLabelPlural="productos"
+          page={page}
+          pageSize={pageSize}
+          onPageChange={setPage}
+          onPageSizeChange={(size) => {
+            setPageSize(size);
+            savePageSize("productos", size);
+            setPage(1);
+          }}
+        />
       )}
 
       {modal.kind === "nuevo" && (

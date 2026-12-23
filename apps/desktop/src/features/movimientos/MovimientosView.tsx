@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { useContextMenu } from "../../components/ContextMenu";
+import { PaginationBar, getSavedPageSize, savePageSize } from "../../components/PaginationBar";
 import { StatusBadge, labelEstadoAmigable } from "../../components/StatusBadge";
 import { useToast } from "../../components/ToastProvider";
 import { type ObraSelectorItem, listarObrasSelector } from "../../lib/clientesApi";
@@ -20,7 +21,6 @@ import { useDebouncedValue } from "../../lib/useDebouncedValue";
 import { CorreccionModal, type ModoCorreccionModal } from "../obras/CorreccionModal";
 
 type MovTab = "movimientos" | "trazabilidad";
-const PAGE_SIZE = 25;
 
 const TIPOS = [
   "",
@@ -65,6 +65,7 @@ export function MovimientosView() {
   const [obras, setObras] = useState<ObraSelectorItem[]>([]);
   const [desde, setDesde] = useState("");
   const [hasta, setHasta] = useState("");
+  const [pageSize, setPageSize] = useState(() => getSavedPageSize("movimientos", 20));
   const [page, setPage] = useState(1);
   const [movs, setMovs] = useState<MovimientoListaItem[]>([]);
   const [totalMovs, setTotalMovs] = useState(0);
@@ -99,7 +100,7 @@ export function MovimientosView() {
         ? { obraId: parsedObraId }
         : {}),
       page,
-      pageSize: PAGE_SIZE,
+      pageSize,
     });
     setLoading(false);
     if (!res.ok) {
@@ -108,7 +109,7 @@ export function MovimientosView() {
     }
     setMovs(res.data.items);
     setTotalMovs(res.data.total);
-  }, [debouncedQuery, tipo, obraId, desde, hasta, page]);
+  }, [debouncedQuery, tipo, obraId, desde, hasta, page, pageSize]);
 
   const cargarCorrecciones = useCallback(async () => {
     setLoading(true);
@@ -117,7 +118,7 @@ export function MovimientosView() {
       fechaDesde: desde,
       fechaHasta: hasta,
       page,
-      pageSize: PAGE_SIZE,
+      pageSize,
     });
     setLoading(false);
     if (!res.ok) {
@@ -126,7 +127,7 @@ export function MovimientosView() {
     }
     setCorrecciones(res.data.items);
     setTotalCorr(res.data.total);
-  }, [desde, hasta, page]);
+  }, [desde, hasta, page, pageSize]);
 
   useEffect(() => {
     if (tab === "movimientos") {
@@ -137,7 +138,6 @@ export function MovimientosView() {
   }, [tab, cargarMovs, cargarCorrecciones]);
 
   const total = tab === "movimientos" ? totalMovs : totalCorr;
-  const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
 
   return (
     <div className="flex h-full flex-col bg-white">
@@ -238,7 +238,7 @@ export function MovimientosView() {
         />
       </div>
 
-      <div className="flex-1 overflow-y-auto px-6">
+      <div className="scroll-stable flex-1 overflow-y-auto px-6">
         {loading && <p className="py-8 text-sm text-[#4b5563]">Cargando registros...</p>}
         {!loading && error !== null && <p className="py-8 text-sm text-[#b91c1c]">{error}</p>}
 
@@ -379,30 +379,19 @@ export function MovimientosView() {
       </div>
 
       {total > 0 && (
-        <div className="flex items-center justify-between border-t border-[#d1d5db] px-6 py-2.5 text-xs text-[#374151]">
-          <span className="tabular-nums">{total} registros</span>
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              disabled={page <= 1}
-              onClick={() => setPage((p) => Math.max(1, p - 1))}
-              className="rounded border border-[#d1d5db] px-2.5 py-1 text-[#111827] disabled:opacity-40"
-            >
-              Anterior
-            </button>
-            <span className="tabular-nums">
-              {page} / {totalPages}
-            </span>
-            <button
-              type="button"
-              disabled={page >= totalPages}
-              onClick={() => setPage((p) => p + 1)}
-              className="rounded border border-[#d1d5db] px-2.5 py-1 text-[#111827] disabled:opacity-40"
-            >
-              Siguiente
-            </button>
-          </div>
-        </div>
+        <PaginationBar
+          total={total}
+          itemLabelSingular="registro"
+          itemLabelPlural="registros"
+          page={page}
+          pageSize={pageSize}
+          onPageChange={setPage}
+          onPageSizeChange={(size) => {
+            setPageSize(size);
+            savePageSize("movimientos", size);
+            setPage(1);
+          }}
+        />
       )}
 
       {correccionModo !== null && (

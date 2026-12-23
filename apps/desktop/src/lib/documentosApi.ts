@@ -102,11 +102,31 @@ export async function actualizarConfiguracion(
   }
 }
 
-export async function descargarArchivo(
+interface WritableFileStream {
+  write: (data: Blob) => Promise<void>;
+  close: () => Promise<void>;
+}
+
+interface SaveFileHandle {
+  createWritable: () => Promise<WritableFileStream>;
+}
+
+interface SaveFilePickerOptions {
+  suggestedName?: string;
+  types?: ReadonlyArray<{
+    description: string;
+    accept: Record<string, ReadonlyArray<string>>;
+  }>;
+}
+
+interface SaveFilePickerWindow {
+  showSaveFilePicker?: (options?: SaveFilePickerOptions) => Promise<SaveFileHandle>;
+}
+
+export async function obtenerBlobDocumento(
   path: string,
-  fallbackFilename: string,
   baseUrl: string = DEFAULT_SERVER_URL,
-): Promise<ApiResult<string>> {
+): Promise<ApiResult<Blob>> {
   const normalizedUrl = baseUrl.replace(/\/+$/, "");
   try {
     const response = await fetch(`${normalizedUrl}${path}`);
@@ -119,16 +139,78 @@ export async function descargarArchivo(
       return { ok: false, error: msg };
     }
     const blob = await response.blob();
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = fallbackFilename;
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
-    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
-    return { ok: true, data: fallbackFilename };
+    return { ok: true, data: blob };
   } catch {
     return { ok: false, error: "No se pudo conectar con el servidor local" };
   }
+}
+
+export async function guardarBlobConDialogo(
+  blob: Blob,
+  filename: string,
+  mime: string,
+  extension: string,
+  descripcion: string,
+): Promise<"guardado" | "cancelado"> {
+  const pickerWindow = window as unknown as SaveFilePickerWindow;
+  if (typeof pickerWindow.showSaveFilePicker === "function") {
+    try {
+      const handle = await pickerWindow.showSaveFilePicker({
+        suggestedName: filename,
+        types: [
+          {
+            description: descripcion,
+            accept: { [mime]: [extension] },
+          },
+        ],
+      });
+      const writable = await handle.createWritable();
+      await writable.write(blob);
+      await writable.close();
+      return "guardado";
+    } catch (err: unknown) {
+      if (err instanceof DOMException && err.name === "AbortError") {
+        return "cancelado";
+      }
+      if (err instanceof Error && err.name === "AbortError") {
+        return "cancelado";
+      }
+      // Si el entorno restringe File System Access API, usar descarga directa como respaldo.
+    }
+  }
+
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = filename;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  return "guardado";
+}
+
+export async function descargarArchivo(
+  path: string,
+  fallbackFilename: string,
+  baseUrl: string = DEFAULT_SERVER_URL,
+): Promise<ApiResult<string>> {
+  const res = await obtenerBlobDocumento(path, baseUrl);
+  if (!res.ok) {
+    return res;
+  }
+  const isXlsx = fallbackFilename.toLowerCase().endsWith(".xlsx");
+  const outcome = await guardarBlobConDialogo(
+    res.data,
+    fallbackFilename,
+    isXlsx
+      ? "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+      : "application/pdf",
+    isXlsx ? ".xlsx" : ".pdf",
+    isXlsx ? "Planilla Excel" : "Documento PDF",
+  );
+  if (outcome === "cancelado") {
+    return { ok: true, data: "" };
+  }
+  return { ok: true, data: fallbackFilename };
 }

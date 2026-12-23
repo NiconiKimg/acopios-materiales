@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useState } from "react";
 import { useContextMenu } from "../../components/ContextMenu";
+import { PdfPreviewModal } from "../../components/PdfPreviewModal";
 import { StatusBadge } from "../../components/StatusBadge";
 import { useToast } from "../../components/ToastProvider";
-import { descargarArchivo } from "../../lib/documentosApi";
 import {
   copyToClipboard,
   formatFechaCorta,
@@ -87,6 +87,11 @@ export function ObraDetalleView({
   const [modal, setModal] = useState<ModalState>({ kind: "none" });
   const [balancePulseKey, setBalancePulseKey] = useState(0);
   const [flashKey, setFlashKey] = useState<string | null>(null);
+  const [pdfPreview, setPdfPreview] = useState<{
+    titulo: string;
+    path: string;
+    filename: string;
+  } | null>(null);
 
   const cargarResumen = useCallback(
     async (withPulse = false) => {
@@ -142,13 +147,8 @@ export function ObraDetalleView({
     }
   }
 
-  async function handleDescargarPdf(path: string, filename: string) {
-    const res = await descargarArchivo(path, filename);
-    if (!res.ok) {
-      notify(res.error, "error");
-      return;
-    }
-    notify(`PDF generado (${res.data}).`, "success");
+  function abrirPdf(titulo: string, path: string, filename: string) {
+    setPdfPreview({ titulo, path, filename });
   }
 
   function handleCompartirWhatsApp() {
@@ -248,7 +248,8 @@ export function ObraDetalleView({
             <button
               type="button"
               onClick={() =>
-                void handleDescargarPdf(
+                abrirPdf(
+                  `Estado de cuenta - ${resumen.obra.nombre}`,
                   `/obras/${obraId}/resumen/pdf`,
                   `estado-cuenta-obra-${obraId}.pdf`,
                 )
@@ -330,7 +331,7 @@ export function ObraDetalleView({
         })}
       </nav>
 
-      <div className="flex-1 overflow-y-auto px-6 py-4">
+      <div className="scroll-stable flex-1 overflow-y-auto px-6 py-4">
         {tab === "acopios" &&
           (resumen.acopios.length === 0 ? (
             <p className="py-8 text-sm text-[#4b5563]">
@@ -372,7 +373,8 @@ export function ObraDetalleView({
                             id: "pdf-acopio",
                             label: "Generar comprobante PDF",
                             onSelect: () =>
-                              void handleDescargarPdf(
+                              abrirPdf(
+                                `Comprobante de acopio #${ac.id}`,
                                 `/acopios/${ac.id}/pdf`,
                                 `comprobante-acopio-${String(ac.id).padStart(6, "0")}.pdf`,
                               ),
@@ -537,7 +539,8 @@ export function ObraDetalleView({
                                   id: "pdf-pago",
                                   label: "Generar recibo PDF",
                                   onSelect: () =>
-                                    void handleDescargarPdf(
+                                    abrirPdf(
+                                      `Recibo de pago #${p.id}`,
                                       `/pagos/${p.id}/pdf`,
                                       `recibo-pago-${String(p.id).padStart(6, "0")}.pdf`,
                                     ),
@@ -814,6 +817,15 @@ export function ObraDetalleView({
           modo={modal.modo}
           onSaved={(msg) => handleOperacionGuardada(msg)}
           onCancel={() => setModal({ kind: "none" })}
+        />
+      )}
+
+      {pdfPreview !== null && (
+        <PdfPreviewModal
+          titulo={pdfPreview.titulo}
+          path={pdfPreview.path}
+          filename={pdfPreview.filename}
+          onClose={() => setPdfPreview(null)}
         />
       )}
     </div>

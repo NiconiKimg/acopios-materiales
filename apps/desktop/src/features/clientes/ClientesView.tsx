@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { useContextMenu } from "../../components/ContextMenu";
+import { PaginationBar, getSavedPageSize, savePageSize } from "../../components/PaginationBar";
 import { StatusBadge } from "../../components/StatusBadge";
 import { useToast } from "../../components/ToastProvider";
 import {
@@ -28,8 +29,6 @@ import { ClienteFormModal } from "./ClienteFormModal";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { ObraFormModal } from "./ObraFormModal";
 
-const PAGE_SIZE = 20;
-
 interface ClientesViewProps {
   initialObra?: { id: number; clienteNombre: string } | null;
   onClearInitialObra?: () => void;
@@ -55,6 +54,7 @@ export function ClientesView({ initialObra = null, onClearInitialObra }: Cliente
   const debouncedQuery = useDebouncedValue(query, 200);
   const [incluirInactivos, setIncluirInactivos] = useState(false);
   const [sort, setSort] = useState<OrdenClientes>("actividad");
+  const [pageSize, setPageSize] = useState(() => getSavedPageSize("clientes", 20));
   const [page, setPage] = useState(1);
   const [listState, setListState] = useState<ListState>({ kind: "loading" });
   const [selectedId, setSelectedId] = useState<number | null>(null);
@@ -81,14 +81,14 @@ export function ClientesView({ initialObra = null, onClearInitialObra }: Cliente
       incluirInactivos,
       sort,
       page,
-      pageSize: PAGE_SIZE,
+      pageSize,
     });
     if (res.ok) {
       setListState({ kind: "ready", data: res.data });
     } else {
       setListState({ kind: "error", message: res.error });
     }
-  }, [debouncedQuery, incluirInactivos, sort, page]);
+  }, [debouncedQuery, incluirInactivos, sort, page, pageSize]);
 
   const cargarDetalle = useCallback(
     async (id: number) => {
@@ -230,11 +230,10 @@ export function ClientesView({ initialObra = null, onClearInitialObra }: Cliente
       notify(res.error, "error");
       return;
     }
-    notify(`Excel exportado (${res.data}).`, "success");
+    if (res.data.length > 0) {
+      notify(`Excel exportado (${res.data}).`, "success");
+    }
   }
-
-  const totalPages =
-    listState.kind === "ready" ? Math.max(1, Math.ceil(listState.data.total / PAGE_SIZE)) : 1;
 
   return (
     <div className="flex h-full flex-col bg-white">
@@ -298,7 +297,7 @@ export function ClientesView({ initialObra = null, onClearInitialObra }: Cliente
             </label>
           </div>
 
-          <div className="flex-1 overflow-y-auto">
+          <div className="scroll-stable flex-1 overflow-y-auto">
             {listState.kind === "loading" && (
               <p className="px-6 py-8 text-sm text-[#4b5563]">Cargando clientes...</p>
             )}
@@ -436,36 +435,23 @@ export function ClientesView({ initialObra = null, onClearInitialObra }: Cliente
           </div>
 
           {listState.kind === "ready" && listState.data.total > 0 && (
-            <div className="flex items-center justify-between border-t border-[#d1d5db] px-6 py-2.5 text-xs text-[#374151]">
-              <span className="tabular-nums">
-                {listState.data.total} {listState.data.total === 1 ? "cliente" : "clientes"}
-              </span>
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  disabled={page <= 1}
-                  onClick={() => setPage((p) => Math.max(1, p - 1))}
-                  className="rounded border border-[#d1d5db] px-2.5 py-1 text-[#111827] disabled:opacity-40"
-                >
-                  Anterior
-                </button>
-                <span className="tabular-nums">
-                  {page} / {totalPages}
-                </span>
-                <button
-                  type="button"
-                  disabled={page >= totalPages}
-                  onClick={() => setPage((p) => p + 1)}
-                  className="rounded border border-[#d1d5db] px-2.5 py-1 text-[#111827] disabled:opacity-40"
-                >
-                  Siguiente
-                </button>
-              </div>
-            </div>
+            <PaginationBar
+              total={listState.data.total}
+              itemLabelSingular="cliente"
+              itemLabelPlural="clientes"
+              page={page}
+              pageSize={pageSize}
+              onPageChange={setPage}
+              onPageSizeChange={(size) => {
+                setPageSize(size);
+                savePageSize("clientes", size);
+                setPage(1);
+              }}
+            />
           )}
         </section>
 
-        <section className="flex-1 overflow-y-auto px-6 py-5">
+        <section className="scroll-stable flex-1 overflow-y-auto px-6 py-5">
           {selectedId === null && (
             <p className="text-sm text-[#4b5563]">
               Seleccioná un cliente de la lista para ver sus datos y obras.
