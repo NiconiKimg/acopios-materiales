@@ -10,3 +10,4 @@ LISTA0112*.xlsx
 backups
 updates
 *.sha256
+manual-build/
