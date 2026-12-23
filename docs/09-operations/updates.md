@@ -1,5 +1,7 @@
 # Estrategia de Actualizaciones
 
+> **Estado de implementación:** el cliente consulta primero el manifiesto en el servidor local (`http://<servidor>:<puerto>/updates/latest.json`) y, como respaldo cuando hay Internet, consulta la API REST de GitHub (`https://api.github.com/repos/NiconiKimg/acopios-materiales/releases/latest`, compatible con CORS desde WebView2) para distinguir con precisión entre falta de conexión y ausencia de versiones más nuevas publicadas.
+
 Procedimiento propuesto para actualizar de forma sencilla, segura y repetible tanto la aplicación de escritorio (en las 3 PCs Windows) como el servicio central (en la PC servidor), sin exigir que el operador desinstale manualmente ni ingrese a GitHub ([DEC-022](../01-business/decisions-and-open-issues.md#dec-022---estrategia-de-actualización-automática-y-soporte-lan-offline)).
 
 ## Índice
