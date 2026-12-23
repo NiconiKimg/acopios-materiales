@@ -18,7 +18,8 @@
         "minWidth": 1024,
         "minHeight": 640,
         "maximized": true,
-        "theme": "Dark"
+        "theme": "Dark",
+        "backgroundColor": "#ffffff"
       }
     ],
     "security": {
@@ -29,6 +30,13 @@
     "active": true,
     "targets": ["nsis"],
     "createUpdaterArtifacts": true,
+    "windows": {
+      "nsis": {
+        "compression": "lzma",
+        "languages": ["Spanish"],
+        "displayLanguageSelector": false
+      }
+    },
     "icon": [
       "icons/32x32.png",
       "icons/128x128.png",

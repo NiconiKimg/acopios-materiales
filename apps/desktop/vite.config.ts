@@ -9,6 +9,10 @@ export default defineConfig({
     port: 1420,
     strictPort: true,
   },
+  build: {
+    sourcemap: false,
+    target: "es2022",
+  },
   test: {
     environment: "jsdom",
     globals: true,

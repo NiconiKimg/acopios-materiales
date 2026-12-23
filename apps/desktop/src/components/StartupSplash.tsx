@@ -12,7 +12,7 @@ export function StartupSplash({ ready, onFinish }: StartupSplashProps) {
   const finishedRef = useRef(false);
 
   useEffect(() => {
-    const timer = window.setTimeout(() => setMinElapsed(true), 1450);
+    const timer = window.setTimeout(() => setMinElapsed(true), 950);
     return () => window.clearTimeout(timer);
   }, []);
 
@@ -31,7 +31,7 @@ export function StartupSplash({ ready, onFinish }: StartupSplashProps) {
         finishedRef.current = true;
         onFinish();
       }
-    }, 320);
+    }, 240);
     return () => window.clearTimeout(timer);
   }, [exiting, onFinish]);
 
