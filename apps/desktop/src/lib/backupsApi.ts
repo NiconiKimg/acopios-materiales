@@ -397,6 +397,33 @@ export async function buscarActualizaciones(
   };
 }
 
+export async function instalarActualizacion(
+  serverUrl: string = getServerUrl(),
+): Promise<ApiResult<string>> {
+  const tauriWin = window as unknown as TauriInternalsWindow;
+  const invoke = tauriWin.__TAURI_INTERNALS__?.invoke;
+  if (typeof invoke !== "function") {
+    return {
+      ok: false,
+      error:
+        "La instalación automática solo está disponible en la aplicación de escritorio instalada.",
+    };
+  }
+  try {
+    const raw = await invoke("instalar_actualizacion", { serverUrl });
+    if (typeof raw === "string") {
+      return { ok: true, data: raw };
+    }
+    return { ok: true, data: "Actualización iniciada." };
+  } catch (err) {
+    const msg =
+      typeof err === "string" && err.trim().length > 0
+        ? err
+        : "No se pudo descargar o instalar la actualización.";
+    return { ok: false, error: msg };
+  }
+}
+
 export function formatBytes(bytes: number): string {
   if (bytes < 1024) {
     return `${bytes} B`;

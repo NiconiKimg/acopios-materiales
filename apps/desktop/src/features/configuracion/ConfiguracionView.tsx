@@ -13,6 +13,7 @@ import {
   eliminarBackups,
   exportarBackup,
   formatBytes,
+  instalarActualizacion,
   listarBackups,
   restaurarBackup,
   seleccionarCarpetaNativa,
@@ -75,6 +76,7 @@ export function ConfiguracionView({ serverStatus, onServerUrlChanged }: Configur
   const [foundServers, setFoundServers] = useState<ServidorLan[]>([]);
 
   const [checkingUpdates, setCheckingUpdates] = useState(false);
+  const [installingUpdate, setInstallingUpdate] = useState(false);
   const [updateState, setUpdateState] = useState<EstadoActualizacion | null>(null);
 
   useEffect(() => {
@@ -265,6 +267,18 @@ export function ConfiguracionView({ serverStatus, onServerUrlChanged }: Configur
     setCheckingUpdates(false);
     setUpdateState(state);
     notify(state.mensaje, state.hayActualizacion ? "info" : "success");
+  }
+
+  async function handleInstalarActualizacion() {
+    setInstallingUpdate(true);
+    notify("Descargando e instalando la actualización firmada...", "info");
+    const res = await instalarActualizacion(getServerUrl());
+    setInstallingUpdate(false);
+    if (!res.ok) {
+      notify(res.error, "error");
+      return;
+    }
+    notify(res.data, "success");
   }
 
   function handleToggleAnimacion(checked: boolean) {
@@ -717,11 +731,25 @@ export function ConfiguracionView({ serverStatus, onServerUrlChanged }: Configur
                 </button>
               </div>
               {updateState !== null && (
-                <p
-                  className={`mt-3 text-xs font-medium ${updateState.hayActualizacion ? "text-[#1d4ed8]" : "text-[#4b5563]"}`}
-                >
-                  {updateState.mensaje}
-                </p>
+                <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
+                  <p
+                    className={`text-xs font-medium ${updateState.hayActualizacion ? "text-[#1d4ed8]" : "text-[#4b5563]"}`}
+                  >
+                    {updateState.mensaje}
+                  </p>
+                  {updateState.hayActualizacion && updateState.versionDisponible !== null && (
+                    <button
+                      type="button"
+                      disabled={installingUpdate}
+                      onClick={() => void handleInstalarActualizacion()}
+                      className="btn-tactile shrink-0 rounded-md bg-[#c5171a] px-3.5 py-2 text-xs font-medium text-white hover:bg-[#a81215] disabled:opacity-50"
+                    >
+                      {installingUpdate
+                        ? "Descargando e instalando..."
+                        : `Descargar e instalar v${updateState.versionDisponible}`}
+                    </button>
+                  )}
+                </div>
               )}
             </section>
           </div>

@@ -5,9 +5,12 @@ use std::net::UdpSocket;
 use std::time::{Duration, Instant};
 
 use serde::{Deserialize, Serialize};
+use tauri_plugin_updater::UpdaterExt;
 
 const DEFAULT_DISCOVERY_PORT: u16 = 3031;
 const DISCOVERY_MAGIC: &[u8] = b"PEDEMONTE_DISCOVER";
+const GITHUB_UPDATER_ENDPOINT: &str =
+    "https://github.com/NiconiKimg/acopios-materiales/releases/latest/download/latest.json";
 
 #[derive(Debug, Clone, Deserialize)]
 struct DiscoveryResponse {
@@ -202,14 +205,69 @@ fn abrir_url_externa(url: String) -> Result<(), String> {
     }
 }
 
+fn construir_endpoints_actualizacion(server_url: Option<&str>) -> Vec<String> {
+    let mut endpoints = Vec::with_capacity(2);
+    if let Some(raw) = server_url {
+        let trimmed = raw.trim().trim_end_matches('/');
+        if trimmed.starts_with("http://") || trimmed.starts_with("https://") {
+            endpoints.push(format!("{trimmed}/updates/latest.json"));
+        }
+    }
+    endpoints.push(GITHUB_UPDATER_ENDPOINT.to_owned());
+    endpoints
+}
+
+#[tauri::command]
+async fn instalar_actualizacion(
+    app: tauri::AppHandle,
+    server_url: Option<String>,
+) -> Result<String, String> {
+    let raw_endpoints = construir_endpoints_actualizacion(server_url.as_deref());
+    let mut urls = Vec::with_capacity(raw_endpoints.len());
+    for raw in raw_endpoints {
+        if let Ok(url) = tauri::Url::parse(&raw) {
+            urls.push(url);
+        }
+    }
+    if urls.is_empty() {
+        return Err("No hay orígenes válidos configurados para actualizar.".to_owned());
+    }
+
+    let updater = app
+        .updater_builder()
+        .endpoints(urls)
+        .map_err(|err| format!("No se pudo configurar el actualizador: {err}"))?
+        .build()
+        .map_err(|err| format!("No se pudo inicializar el actualizador: {err}"))?;
+
+    let update = updater
+        .check()
+        .await
+        .map_err(|err| format!("No se pudo consultar actualizaciones: {err}"))?;
+
+    let Some(update) = update else {
+        return Ok("La aplicación ya está actualizada.".to_owned());
+    };
+
+    let version = update.version.clone();
+    update
+        .download_and_install(|_, _| {}, || {})
+        .await
+        .map_err(|err| format!("No se pudo descargar o instalar la v{version}: {err}"))?;
+
+    app.restart();
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let result = tauri::Builder::default()
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .invoke_handler(tauri::generate_handler![
             obtener_equipo,
             descubrir_servidores_lan,
             seleccionar_carpeta,
-            abrir_url_externa
+            abrir_url_externa,
+            instalar_actualizacion
         ])
         .run(tauri::generate_context!());
 
@@ -221,7 +279,10 @@ pub fn run() {
 
 #[cfg(test)]
 mod tests {
-    use super::{resolve_hostname, validar_url_whatsapp};
+    use super::{
+        GITHUB_UPDATER_ENDPOINT, construir_endpoints_actualizacion, resolve_hostname,
+        validar_url_whatsapp,
+    };
 
     #[test]
     fn resuelve_nombre_de_equipo_con_fallback_seguro() {
@@ -253,5 +314,31 @@ mod tests {
         assert!(validar_url_whatsapp("https://wa.me/5493412715034?text=a\nb").is_err());
         let demasiado_larga = format!("https://wa.me/5493412715034?text={}", "a".repeat(4100));
         assert!(validar_url_whatsapp(&demasiado_larga).is_err());
+    }
+
+    #[test]
+    fn construye_endpoints_actualizacion_con_prioridad_lan() {
+        assert_eq!(
+            construir_endpoints_actualizacion(Some("http://192.168.1.10:3030")),
+            vec![
+                "http://192.168.1.10:3030/updates/latest.json".to_owned(),
+                GITHUB_UPDATER_ENDPOINT.to_owned(),
+            ]
+        );
+        assert_eq!(
+            construir_endpoints_actualizacion(Some("  https://lan.local:3030///  ")),
+            vec![
+                "https://lan.local:3030/updates/latest.json".to_owned(),
+                GITHUB_UPDATER_ENDPOINT.to_owned(),
+            ]
+        );
+        assert_eq!(
+            construir_endpoints_actualizacion(Some("ftp://invalido")),
+            vec![GITHUB_UPDATER_ENDPOINT.to_owned()]
+        );
+        assert_eq!(
+            construir_endpoints_actualizacion(None),
+            vec![GITHUB_UPDATER_ENDPOINT.to_owned()]
+        );
     }
 }
