@@ -19,15 +19,23 @@ impl OrigenEntregaDirecta {
     }
 }
 
-impl TryFrom<&str> for OrigenEntregaDirecta {
-    type Error = DomainError;
+impl std::str::FromStr for OrigenEntregaDirecta {
+    type Err = DomainError;
 
-    fn try_from(value: &str) -> Result<Self, Self::Error> {
+    fn from_str(value: &str) -> Result<Self, Self::Err> {
         match value.trim().to_ascii_uppercase().as_str() {
             "SIN_ACOPIO" => Ok(Self::SinAcopio),
             "EXCEDENTE" => Ok(Self::Excedente),
             _ => Err(DomainError::DatoObligatorio("origen")),
         }
+    }
+}
+
+impl TryFrom<&str> for OrigenEntregaDirecta {
+    type Error = DomainError;
+
+    fn try_from(value: &str) -> Result<Self, Self::Error> {
+        value.parse()
     }
 }
 

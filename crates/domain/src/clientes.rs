@@ -66,16 +66,24 @@ impl EstadoObra {
     }
 }
 
-impl TryFrom<&str> for EstadoObra {
-    type Error = DomainError;
+impl std::str::FromStr for EstadoObra {
+    type Err = DomainError;
 
-    fn try_from(value: &str) -> Result<Self, Self::Error> {
+    fn from_str(value: &str) -> Result<Self, Self::Err> {
         match value.trim().to_ascii_uppercase().as_str() {
             "ACTIVA" => Ok(Self::Activa),
             "FINALIZADA" => Ok(Self::Finalizada),
             "INACTIVA" => Ok(Self::Inactiva),
             _ => Err(DomainError::EstadoObraInvalido(value.to_owned())),
         }
+    }
+}
+
+impl TryFrom<&str> for EstadoObra {
+    type Error = DomainError;
+
+    fn try_from(value: &str) -> Result<Self, Self::Error> {
+        value.parse()
     }
 }
 

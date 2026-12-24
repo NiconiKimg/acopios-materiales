@@ -155,4 +155,64 @@ describe("ConfiguracionView", () => {
       (await screen.findAllByText(/No hay versiones más nuevas publicadas/i)).length,
     ).toBeGreaterThanOrEqual(1);
   });
+
+  it("muestra el botón para descargar e instalar cuando hay una versión más nueva", async () => {
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+      const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
+      if (url.endsWith("/configuracion")) {
+        return new Response(
+          JSON.stringify({
+            nombre_comercial: "Pedemonte Materiales",
+            direccion: "Silvestre Begnis 1050",
+            telefono: "3412715050",
+            cuit: "30-71655456-9",
+            email: "pedemontemat@gmail.com",
+            carpeta_backups: "backups",
+            frecuencia_backup: "DIARIA",
+            actualizado_en: "2026-12-22T00:00:00Z",
+          }),
+          { status: 200 },
+        );
+      }
+      if (url.endsWith("/backups")) {
+        return new Response(
+          JSON.stringify({
+            items: [],
+            carpeta_backups: "C:/backups",
+            ultimo_backup_ok: null,
+            alerta_sin_backup_reciente: false,
+          }),
+          { status: 200 },
+        );
+      }
+      if (url.endsWith("/updates/latest.json")) {
+        return new Response("", { status: 404 });
+      }
+      if (url.endsWith("/releases/latest")) {
+        return new Response(JSON.stringify({ tag_name: "v0.2.0", body: "Mejoras varias" }), {
+          status: 200,
+        });
+      }
+      return new Response(JSON.stringify({}), { status: 404 });
+    });
+
+    render(
+      <ToastProvider>
+        <ConfiguracionView
+          serverStatus={{
+            status: "ok",
+            app_version: "0.1.0",
+            min_client_version: "0.1.0",
+            schema_version: "0003",
+          }}
+        />
+      </ToastProvider>,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Conexión y actualizaciones" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Buscar actualizaciones" }));
+    expect(
+      await screen.findByRole("button", { name: "Descargar e instalar v0.2.0" }),
+    ).toBeInTheDocument();
+  });
 });
