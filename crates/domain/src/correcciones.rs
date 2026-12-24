@@ -27,10 +27,10 @@ impl AccionCorreccion {
     }
 }
 
-impl TryFrom<&str> for AccionCorreccion {
-    type Error = DomainError;
+impl std::str::FromStr for AccionCorreccion {
+    type Err = DomainError;
 
-    fn try_from(value: &str) -> Result<Self, Self::Error> {
+    fn from_str(value: &str) -> Result<Self, Self::Err> {
         match value.trim().to_ascii_uppercase().as_str() {
             "EDICION" => Ok(Self::Edicion),
             "ANULACION" => Ok(Self::Anulacion),
@@ -40,6 +40,14 @@ impl TryFrom<&str> for AccionCorreccion {
             "CAMBIO" => Ok(Self::Cambio),
             _ => Err(DomainError::DatoObligatorio("accion")),
         }
+    }
+}
+
+impl TryFrom<&str> for AccionCorreccion {
+    type Error = DomainError;
+
+    fn try_from(value: &str) -> Result<Self, Self::Error> {
+        value.parse()
     }
 }
 
@@ -60,15 +68,23 @@ impl CuentaAjuste {
     }
 }
 
-impl TryFrom<&str> for CuentaAjuste {
-    type Error = DomainError;
+impl std::str::FromStr for CuentaAjuste {
+    type Err = DomainError;
 
-    fn try_from(value: &str) -> Result<Self, Self::Error> {
+    fn from_str(value: &str) -> Result<Self, Self::Err> {
         match value.trim().to_ascii_uppercase().as_str() {
             "ACOPIOS" => Ok(Self::Acopios),
             "ENTREGAS_DIRECTAS" => Ok(Self::EntregasDirectas),
             _ => Err(DomainError::DatoObligatorio("cuenta")),
         }
+    }
+}
+
+impl TryFrom<&str> for CuentaAjuste {
+    type Error = DomainError;
+
+    fn try_from(value: &str) -> Result<Self, Self::Error> {
+        value.parse()
     }
 }
 

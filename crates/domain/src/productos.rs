@@ -23,10 +23,10 @@ impl OrigenPrecio {
     }
 }
 
-impl TryFrom<&str> for OrigenPrecio {
-    type Error = DomainError;
+impl std::str::FromStr for OrigenPrecio {
+    type Err = DomainError;
 
-    fn try_from(value: &str) -> Result<Self, Self::Error> {
+    fn from_str(value: &str) -> Result<Self, Self::Err> {
         match value.trim().to_ascii_uppercase().as_str() {
             "ALTA" => Ok(Self::Alta),
             "EDICION" => Ok(Self::Edicion),
@@ -34,6 +34,14 @@ impl TryFrom<&str> for OrigenPrecio {
             "ACOPIO" => Ok(Self::Acopio),
             _ => Err(DomainError::EstadoObraInvalido(value.to_owned())),
         }
+    }
+}
+
+impl TryFrom<&str> for OrigenPrecio {
+    type Error = DomainError;
+
+    fn try_from(value: &str) -> Result<Self, Self::Error> {
+        value.parse()
     }
 }
 

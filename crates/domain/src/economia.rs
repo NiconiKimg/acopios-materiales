@@ -25,10 +25,10 @@ impl MedioPago {
     }
 }
 
-impl TryFrom<&str> for MedioPago {
-    type Error = DomainError;
+impl std::str::FromStr for MedioPago {
+    type Err = DomainError;
 
-    fn try_from(value: &str) -> Result<Self, Self::Error> {
+    fn from_str(value: &str) -> Result<Self, Self::Err> {
         match value.trim().to_ascii_uppercase().as_str() {
             "EFECTIVO" => Ok(Self::Efectivo),
             "TRANSFERENCIA" => Ok(Self::Transferencia),
@@ -36,6 +36,14 @@ impl TryFrom<&str> for MedioPago {
             "TARJETA" => Ok(Self::Tarjeta),
             _ => Err(DomainError::MedioPagoInvalido(value.to_owned())),
         }
+    }
+}
+
+impl TryFrom<&str> for MedioPago {
+    type Error = DomainError;
+
+    fn try_from(value: &str) -> Result<Self, Self::Error> {
+        value.parse()
     }
 }
 
